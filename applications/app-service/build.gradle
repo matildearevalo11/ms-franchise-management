@@ -1,2 +1,4 @@
 dependencies {
+    testImplementation testFixtures(project(':reactive-web'))
+    testImplementation 'de.flapdoodle.embed:de.flapdoodle.embed.mongo:4.21.0'
 }

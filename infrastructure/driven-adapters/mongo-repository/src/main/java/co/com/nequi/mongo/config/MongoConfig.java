@@ -30,7 +30,7 @@ public class MongoConfig {
     @Bean
     public MongoConnectionDetails mongoConnectionDetails(MongoDBSecret secret, SslBundles sslBundles) {
         MongoProperties properties = new MongoProperties();
-        properties.setUri(secret.getUri());
+        properties.setUri(secret.uri());
         return new PropertiesMongoConnectionDetails(properties, sslBundles);
     }
 }
