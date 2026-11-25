@@ -19,7 +19,34 @@ dependenciesOverride {
    ensure 'tools.jackson.core:jackson-core:3.3.0'
 }
 
+def mutationTestsRequested = gradle.startParameter.taskNames.any { it.toLowerCase().contains('pitest') }
+
+allprojects {
+    tasks.matching { it.name.startsWith('pitest') }.configureEach {
+        enabled = mutationTestsRequested
+    }
+}
+
 subprojects {
     ext['jackson-2-bom.version'] = "2.23.0"
     ext['jackson-bom.version'] = "3.3.0"
+
+    plugins.withId('jacoco') {
+        tasks.named('jacocoTestCoverageVerification', JacocoCoverageVerification) {
+            classDirectories.setFrom(classDirectories.files.collect {
+                fileTree(it) { exclude '**/MainApplication*' }
+            })
+            violationRules {
+                rule {
+                    limit {
+                        counter = 'LINE'
+                        minimum = 0.80
+                    }
+                }
+            }
+        }
+        tasks.named('check') {
+            dependsOn 'jacocoTestCoverageVerification'
+        }
+    }
 }
