@@ -1,6 +1,6 @@
 # ms-franchise-management
 
-Reactive REST API to manage franchises, their branches and the products of each branch, built with Spring WebFlux on the Bancolombia Clean Architecture scaffold.
+Reactive REST API to manage franchises, their stores and the products of each store, built with Spring WebFlux on the Bancolombia Clean Architecture scaffold.
 
 ## Requirements
 
@@ -27,10 +27,29 @@ Mutation tests run on demand:
 ./gradlew :app-service:bootRun --args='--spring.profiles.active=local'
 ```
 
-- API: `http://localhost:8080/api/v1/franchises`
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
 - OpenAPI spec (importable in Postman): `http://localhost:8080/v3/api-docs`
 - Health: `http://localhost:8080/actuator/health`
+
+## Endpoints
+
+| Method | Path | Description | Success |
+|---|---|---|---|
+| `POST` | `/api/v1/franchises` | Create a franchise | `201` |
+| `POST` | `/api/v1/franchises/{franchiseId}/stores` | Add a store to a franchise | `201` |
+
+Errors follow RFC 9457 (`application/problem+json`) with the extensions `code`, `timestamp` and, for invalid requests, `errors`.
+
+## Design principles
+
+| Principle | How it is applied |
+|---|---|
+| KISS | Immutable `record`s for DTOs, one router per resource, no abstractions without a current need |
+| YAGNI | Each user story adds only the gateways, error codes and classes it uses |
+| DRY | Persistence operations and entity mapping are inherited from the scaffold helper `AdapterOperations` (reactive-commons `ObjectMapper`), indexes are declared once on the documents, name normalization lives in `NameKey`, business preconditions in `BusinessRules`, `201 Created` responses in `ResponseFactory`, shared test code in `testFixtures` |
+| Single responsibility | Router (routes and docs), handler (HTTP to use case), use case (business rules), adapter (persistence), `ApiErrorHandler` (errors to HTTP) |
+| Open/closed | Adding a business error forces its HTTP mapping in an exhaustive `switch`; adding an indexed document only adds it to `MongoIndexInitializer` |
+| Dependency inversion | The domain defines the gateways and depends on neither Spring, MongoDB nor HTTP |
 
 ## Configuration
 
