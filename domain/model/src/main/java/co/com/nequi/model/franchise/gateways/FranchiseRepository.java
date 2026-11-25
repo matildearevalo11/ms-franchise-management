@@ -7,5 +7,7 @@ public interface FranchiseRepository {
 
     Mono<Franchise> create(Franchise franchise);
 
+    Mono<Boolean> existsById(String id);
+
     Mono<Boolean> existsByName(String name);
 }

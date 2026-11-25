@@ -1,12 +1,13 @@
 package co.com.nequi.mongo.config;
 
 import co.com.nequi.mongo.franchise.FranchiseDocument;
+import co.com.nequi.mongo.store.StoreDocument;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
 import org.springframework.data.mongodb.core.index.IndexResolver;
 import org.springframework.data.mongodb.core.index.MongoPersistentEntityIndexResolver;
+import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
@@ -16,7 +17,7 @@ import java.util.List;
 @Component
 public class MongoIndexInitializer {
 
-    private static final List<Class<?>> INDEXED_DOCUMENTS = List.of(FranchiseDocument.class);
+    private static final List<Class<?>> INDEXED_DOCUMENTS = List.of(FranchiseDocument.class, StoreDocument.class);
 
     private final ReactiveMongoTemplate mongoTemplate;
     private final IndexResolver indexResolver;

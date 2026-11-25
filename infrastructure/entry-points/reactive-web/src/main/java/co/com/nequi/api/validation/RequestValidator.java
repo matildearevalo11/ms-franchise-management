@@ -11,18 +11,27 @@ import reactor.core.scheduler.Schedulers;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
 public class RequestValidator {
 
+    private static final Pattern UUID_FORMAT = Pattern.compile(
+            "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+
     private final Validator validator;
 
     public <T> Mono<T> body(ServerRequest request, Class<T> type) {
         return request.bodyToMono(type)
-                .switchIfEmpty(Mono.error(() -> new RequestValidationException(
-                        List.of(new InvalidField("body", "must not be empty")))))
+                .switchIfEmpty(Mono.error(() -> invalid("body", "must not be empty")))
                 .flatMap(this::validate);
+    }
+
+    public Mono<String> pathId(ServerRequest request, String variable) {
+        return Mono.just(request.pathVariable(variable))
+                .filter(UUID_FORMAT.asMatchPredicate())
+                .switchIfEmpty(Mono.error(() -> invalid(variable, "must be a valid UUID")));
     }
 
     private <T> Mono<T> validate(T body) {
@@ -35,5 +44,9 @@ public class RequestValidator {
                 .flatMap(invalidFields -> Mono.just(body)
                         .filter(valid -> invalidFields.isEmpty())
                         .switchIfEmpty(Mono.error(() -> new RequestValidationException(invalidFields))));
+    }
+
+    private static RequestValidationException invalid(String field, String message) {
+        return new RequestValidationException(List.of(new InvalidField(field, message)));
     }
 }

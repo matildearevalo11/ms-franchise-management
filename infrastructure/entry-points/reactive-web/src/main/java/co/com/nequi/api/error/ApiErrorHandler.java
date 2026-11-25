@@ -52,7 +52,8 @@ public class ApiErrorHandler {
 
     private static HttpStatus statusOf(BusinessErrorCode code) {
         return switch (code) {
-            case FRANCHISE_ALREADY_EXISTS -> HttpStatus.CONFLICT;
+            case FRANCHISE_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case FRANCHISE_ALREADY_EXISTS, STORE_ALREADY_EXISTS -> HttpStatus.CONFLICT;
         };
     }
 

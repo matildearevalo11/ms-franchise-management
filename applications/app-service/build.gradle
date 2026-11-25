@@ -1,4 +1,6 @@
 dependencies {
+    implementation 'org.reactivecommons.utils:object-mapper:0.1.0'
+
     testImplementation testFixtures(project(':reactive-web'))
     testImplementation 'de.flapdoodle.embed:de.flapdoodle.embed.mongo:4.21.0'
 }

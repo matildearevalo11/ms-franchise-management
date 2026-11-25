@@ -1,7 +1,9 @@
 package co.com.nequi.config;
 
 import co.com.nequi.model.franchise.gateways.FranchiseRepository;
+import co.com.nequi.model.store.gateways.StoreRepository;
 import co.com.nequi.usecase.franchise.FranchiseUseCase;
+import co.com.nequi.usecase.store.StoreUseCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
@@ -14,10 +16,12 @@ class UseCasesConfigTest {
     void shouldRegisterUseCasesWithTheirGateways() {
         AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
         context.registerBean(FranchiseRepository.class, () -> mock(FranchiseRepository.class));
+        context.registerBean(StoreRepository.class, () -> mock(StoreRepository.class));
         context.register(UseCasesConfig.class);
         context.refresh();
 
         assertThat(context.getBean(FranchiseUseCase.class)).isNotNull();
+        assertThat(context.getBean(StoreUseCase.class)).isNotNull();
 
         context.close();
     }
