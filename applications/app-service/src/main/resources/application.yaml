@@ -8,6 +8,9 @@ spring:
     name: "ms-franchise-management"
   devtools:
     add-properties: false
+  jackson:
+    deserialization:
+      ACCEPT_FLOAT_AS_INT: false
   lifecycle:
     timeout-per-shutdown-phase: 20s
 

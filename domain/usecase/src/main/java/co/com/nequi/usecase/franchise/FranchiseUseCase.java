@@ -5,8 +5,6 @@ import co.com.nequi.model.franchise.gateways.FranchiseRepository;
 import lombok.RequiredArgsConstructor;
 import reactor.core.publisher.Mono;
 
-import java.util.UUID;
-
 import static co.com.nequi.model.exception.BusinessErrorCode.FRANCHISE_ALREADY_EXISTS;
 import static co.com.nequi.usecase.rule.BusinessRules.forbid;
 
@@ -19,14 +17,7 @@ public class FranchiseUseCase {
         return Mono.just(name)
                 .map(String::trim)
                 .flatMap(trimmedName -> forbid(() -> franchiseRepository.existsByName(trimmedName), FRANCHISE_ALREADY_EXISTS)
-                        .then(Mono.fromSupplier(() -> newFranchise(trimmedName))))
+                        .then(Mono.fromSupplier(() -> Franchise.builder().name(trimmedName).build())))
                 .flatMap(franchiseRepository::create);
-    }
-
-    private static Franchise newFranchise(String name) {
-        return Franchise.builder()
-                .id(UUID.randomUUID().toString())
-                .name(name)
-                .build();
     }
 }

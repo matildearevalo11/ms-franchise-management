@@ -1,15 +1,15 @@
 package co.com.nequi.mongo.store;
 
-import co.com.nequi.model.exception.BusinessErrorCode;
-import co.com.nequi.model.exception.BusinessException;
-import co.com.nequi.model.store.gateways.StoreRepository;
 import co.com.nequi.model.store.Store;
+import co.com.nequi.model.store.gateways.StoreRepository;
+import co.com.nequi.mongo.common.DuplicateKeyTranslator;
 import co.com.nequi.mongo.common.NameKey;
 import co.com.nequi.mongo.helper.AdapterOperations;
 import org.reactivecommons.utils.ObjectMapper;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Mono;
+
+import static co.com.nequi.model.exception.BusinessErrorCode.STORE_ALREADY_EXISTS;
 
 @Repository
 public class StoreRepositoryAdapter
@@ -23,9 +23,13 @@ public class StoreRepositoryAdapter
     @Override
     public Mono<Store> create(Store store) {
         return repository.insert(toDocument(store))
-                .onErrorMap(DuplicateKeyException.class,
-                        duplicate -> new BusinessException(BusinessErrorCode.STORE_ALREADY_EXISTS))
+                .transform(DuplicateKeyTranslator.toBusinessError(STORE_ALREADY_EXISTS))
                 .map(this::toEntity);
+    }
+
+    @Override
+    public Mono<Boolean> existsByIdAndFranchiseId(String id, String franchiseId) {
+        return repository.existsByIdAndFranchiseId(id, franchiseId);
     }
 
     @Override

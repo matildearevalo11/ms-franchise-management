@@ -53,7 +53,7 @@ class FranchiseRouterTest extends RouterTestSupport {
                 .jsonPath("$.timestamp").isEqualTo(FIXED_TIMESTAMP)
                 .jsonPath("$.errors.length()").isEqualTo(1)
                 .jsonPath("$.errors[0].field").isEqualTo("name")
-                .jsonPath("$.errors[0].message").isEqualTo("is required and must not be blank");
+                .jsonPath("$.errors[0].message").isEqualTo("Franchise name is required");
 
         verifyNoInteractions(franchiseUseCase);
     }
@@ -67,7 +67,7 @@ class FranchiseRouterTest extends RouterTestSupport {
                 .expectStatus().isBadRequest()
                 .expectBody()
                 .jsonPath("$.errors[0].field").isEqualTo("name")
-                .jsonPath("$.errors[0].message").isEqualTo("is required and must not be blank");
+                .jsonPath("$.errors[0].message").isEqualTo("Franchise name is required");
 
         verifyNoInteractions(franchiseUseCase);
     }
@@ -81,7 +81,7 @@ class FranchiseRouterTest extends RouterTestSupport {
                 .expectStatus().isBadRequest()
                 .expectBody()
                 .jsonPath("$.errors[0].field").isEqualTo("name")
-                .jsonPath("$.errors[0].message").isEqualTo("must have at most 100 characters");
+                .jsonPath("$.errors[0].message").isEqualTo("Franchise name must have at most 100 characters");
 
         verifyNoInteractions(franchiseUseCase);
     }
@@ -108,7 +108,7 @@ class FranchiseRouterTest extends RouterTestSupport {
                 .expectBody()
                 .jsonPath("$.code").isEqualTo("INVALID_REQUEST")
                 .jsonPath("$.errors[0].field").isEqualTo("body")
-                .jsonPath("$.errors[0].message").isEqualTo("must not be empty");
+                .jsonPath("$.errors[0].message").isEqualTo("Request body is required");
     }
 
     @Test
@@ -121,7 +121,7 @@ class FranchiseRouterTest extends RouterTestSupport {
                 .expectBody()
                 .jsonPath("$.code").isEqualTo("INVALID_REQUEST")
                 .jsonPath("$.errors[0].field").isEqualTo("body")
-                .jsonPath("$.errors[0].message").isEqualTo("is malformed or has a field of the wrong type");
+                .jsonPath("$.errors[0].message").isEqualTo("Request body is malformed or has a field with the wrong type");
     }
 
     @Test

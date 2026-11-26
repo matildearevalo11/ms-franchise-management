@@ -1,19 +1,20 @@
 package co.com.nequi.mongo.config;
 
 import co.com.nequi.mongo.franchise.FranchiseDocument;
+import co.com.nequi.mongo.product.ProductDocument;
 import co.com.nequi.mongo.store.StoreDocument;
 import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
 import org.springframework.data.mongodb.core.convert.MongoConverter;
 import org.springframework.data.mongodb.core.index.IndexDefinition;
 import org.springframework.data.mongodb.core.index.ReactiveIndexOperations;
 import org.springframework.data.mongodb.core.mapping.MongoMappingContext;
-import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -40,6 +41,9 @@ class MongoIndexInitializerTest {
     @Mock
     private ReactiveIndexOperations storeIndexes;
 
+    @Mock
+    private ReactiveIndexOperations productIndexes;
+
     private MongoIndexInitializer initializer;
 
     @BeforeEach
@@ -48,31 +52,32 @@ class MongoIndexInitializerTest {
         doReturn(new MongoMappingContext()).when(converter).getMappingContext();
         when(mongoTemplate.indexOps(FranchiseDocument.class)).thenReturn(franchiseIndexes);
         lenient().when(mongoTemplate.indexOps(StoreDocument.class)).thenReturn(storeIndexes);
+        lenient().when(mongoTemplate.indexOps(ProductDocument.class)).thenReturn(productIndexes);
         initializer = new MongoIndexInitializer(mongoTemplate);
     }
 
     @Test
     void shouldCreateTheIndexesDeclaredOnEveryDocument() {
-        when(franchiseIndexes.createIndex(any(IndexDefinition.class))).thenReturn(Mono.just("uk_franchise_name_key"));
-        when(storeIndexes.createIndex(any(IndexDefinition.class))).thenReturn(Mono.just("uk_store_franchise_name_key"));
+        givenEveryIndexIsCreated();
 
         StepVerifier.create(initializer.createIndexes())
-                .expectNext("uk_franchise_name_key", "uk_store_franchise_name_key")
+                .expectNext("uk_franchise_name_key", "uk_store_franchise_name_key", "uk_product_store_name_key")
                 .verifyComplete();
 
         assertUniqueIndex(franchiseIndexes, "uk_franchise_name_key", new Document("nameKey", 1));
         assertUniqueIndex(storeIndexes, "uk_store_franchise_name_key",
                 new Document("franchiseId", 1).append("nameKey", 1));
+        assertUniqueIndex(productIndexes, "uk_product_store_name_key",
+                new Document("storeId", 1).append("nameKey", 1));
     }
 
     @Test
     void shouldCreateIndexesWhenApplicationIsReady() {
-        when(franchiseIndexes.createIndex(any(IndexDefinition.class))).thenReturn(Mono.just("uk_franchise_name_key"));
-        when(storeIndexes.createIndex(any(IndexDefinition.class))).thenReturn(Mono.just("uk_store_franchise_name_key"));
+        givenEveryIndexIsCreated();
 
         initializer.onApplicationReady();
 
-        verify(storeIndexes, timeout(1000)).createIndex(any(IndexDefinition.class));
+        verify(productIndexes, timeout(1000)).createIndex(any(IndexDefinition.class));
     }
 
     @Test
@@ -83,6 +88,12 @@ class MongoIndexInitializerTest {
         initializer.onApplicationReady();
 
         verify(franchiseIndexes, timeout(1000)).createIndex(any(IndexDefinition.class));
+    }
+
+    private void givenEveryIndexIsCreated() {
+        when(franchiseIndexes.createIndex(any(IndexDefinition.class))).thenReturn(Mono.just("uk_franchise_name_key"));
+        when(storeIndexes.createIndex(any(IndexDefinition.class))).thenReturn(Mono.just("uk_store_franchise_name_key"));
+        when(productIndexes.createIndex(any(IndexDefinition.class))).thenReturn(Mono.just("uk_product_store_name_key"));
     }
 
     private static void assertUniqueIndex(ReactiveIndexOperations operations, String name, Document keys) {

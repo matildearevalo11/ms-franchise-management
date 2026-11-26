@@ -29,14 +29,14 @@ class FranchiseUseCaseTest {
     private FranchiseUseCase franchiseUseCase;
 
     @Test
-    void shouldCreateFranchiseWithGeneratedId() {
+    void shouldCreateFranchiseLeavingTheIdToTheRepository() {
         when(franchiseRepository.existsByName("Burger Town")).thenReturn(Mono.just(false));
         when(franchiseRepository.create(any(Franchise.class)))
                 .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
 
         StepVerifier.create(franchiseUseCase.createFranchise("Burger Town"))
                 .assertNext(franchise -> {
-                    assertThat(franchise.getId()).isNotBlank();
+                    assertThat(franchise.getId()).isNull();
                     assertThat(franchise.getName()).isEqualTo("Burger Town");
                 })
                 .verifyComplete();

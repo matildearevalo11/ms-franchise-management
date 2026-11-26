@@ -1,0 +1,37 @@
+package co.com.nequi.api.product;
+
+import co.com.nequi.api.dto.ProductRequest;
+import co.com.nequi.api.dto.ProductResponse;
+import co.com.nequi.api.error.ApiErrorHandler;
+import co.com.nequi.api.response.ResponseFactory;
+import co.com.nequi.api.validation.RequestValidator;
+import co.com.nequi.usecase.product.ProductUseCase;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.server.ServerRequest;
+import org.springframework.web.reactive.function.server.ServerResponse;
+import reactor.core.publisher.Mono;
+
+import static co.com.nequi.api.ApiPaths.FRANCHISE_ID;
+import static co.com.nequi.api.ApiPaths.STORE_ID;
+
+@Component
+@RequiredArgsConstructor
+public class ProductHandler {
+
+    private final ProductUseCase productUseCase;
+    private final RequestValidator requestValidator;
+    private final ApiErrorHandler errorHandler;
+
+    public Mono<ServerResponse> addProduct(ServerRequest request) {
+        return Mono.zip(
+                        requestValidator.pathId(request, FRANCHISE_ID),
+                        requestValidator.pathId(request, STORE_ID),
+                        requestValidator.body(request, ProductRequest.class))
+                .flatMap(input -> productUseCase.addProduct(
+                        input.getT1(), input.getT2(), input.getT3().name(), input.getT3().stock()))
+                .map(ProductResponse::from)
+                .flatMap(product -> ResponseFactory.created(request, product.id(), product))
+                .onErrorResume(error -> errorHandler.handle(error, request));
+    }
+}

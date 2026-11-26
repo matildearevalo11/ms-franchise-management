@@ -37,6 +37,7 @@ Mutation tests run on demand:
 |---|---|---|---|
 | `POST` | `/api/v1/franchises` | Create a franchise | `201` |
 | `POST` | `/api/v1/franchises/{franchiseId}/stores` | Add a store to a franchise | `201` |
+| `POST` | `/api/v1/franchises/{franchiseId}/stores/{storeId}/products` | Add a product to a store of the franchise | `201` |
 
 Errors follow RFC 9457 (`application/problem+json`) with the extensions `code`, `timestamp` and, for invalid requests, `errors`.
 
@@ -46,7 +47,7 @@ Errors follow RFC 9457 (`application/problem+json`) with the extensions `code`, 
 |---|---|
 | KISS | Immutable `record`s for DTOs, one router per resource, no abstractions without a current need |
 | YAGNI | Each user story adds only the gateways, error codes and classes it uses |
-| DRY | Persistence operations and entity mapping are inherited from the scaffold helper `AdapterOperations` (reactive-commons `ObjectMapper`), indexes are declared once on the documents, name normalization lives in `NameKey`, business preconditions in `BusinessRules`, `201 Created` responses in `ResponseFactory`, shared test code in `testFixtures` |
+| DRY | Persistence operations and entity mapping are inherited from the scaffold helper `AdapterOperations` (reactive-commons `ObjectMapper`), indexes are declared once on the documents, duplicate-key translation lives in `DuplicateKeyTranslator`, name normalization in `NameKey`, business preconditions in `BusinessRules`, routes and path variables in `ApiPaths`, `201 Created` responses in `ResponseFactory`, shared test code in `testFixtures` |
 | Single responsibility | Router (routes and docs), handler (HTTP to use case), use case (business rules), adapter (persistence), `ApiErrorHandler` (errors to HTTP) |
 | Open/closed | Adding a business error forces its HTTP mapping in an exhaustive `switch`; adding an indexed document only adds it to `MongoIndexInitializer` |
 | Dependency inversion | The domain defines the gateways and depends on neither Spring, MongoDB nor HTTP |

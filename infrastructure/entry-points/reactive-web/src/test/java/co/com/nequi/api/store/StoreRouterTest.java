@@ -15,14 +15,14 @@ import static org.mockito.Mockito.when;
 
 class StoreRouterTest extends RouterTestSupport {
 
-    private static final String STOREES_URI = "/api/v1/franchises/{franchiseId}/stores";
+    private static final String STORES_URI = "/api/v1/franchises/{franchiseId}/stores";
     private static final Store STORE = Store.builder().id(STORE_ID).name("Downtown").franchiseId(FRANCHISE_ID).build();
 
     @Test
     void shouldAddStore() {
         when(storeUseCase.addStore(FRANCHISE_ID, "Downtown")).thenReturn(Mono.just(STORE));
 
-        webTestClient.post().uri(STOREES_URI, FRANCHISE_ID)
+        webTestClient.post().uri(STORES_URI, FRANCHISE_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("name", "Downtown"))
                 .exchange()
@@ -38,7 +38,7 @@ class StoreRouterTest extends RouterTestSupport {
 
     @Test
     void shouldRejectInvalidFranchiseId() {
-        webTestClient.post().uri(STOREES_URI, "not-a-uuid")
+        webTestClient.post().uri(STORES_URI, "not-an-object-id")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("name", "Downtown"))
                 .exchange()
@@ -46,43 +46,43 @@ class StoreRouterTest extends RouterTestSupport {
                 .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .expectBody()
                 .jsonPath("$.code").isEqualTo("INVALID_REQUEST")
-                .jsonPath("$.instance").isEqualTo("/api/v1/franchises/not-a-uuid/stores")
+                .jsonPath("$.instance").isEqualTo("/api/v1/franchises/not-an-object-id/stores")
                 .jsonPath("$.errors[0].field").isEqualTo("franchiseId")
-                .jsonPath("$.errors[0].message").isEqualTo("must be a valid UUID");
+                .jsonPath("$.errors[0].message").isEqualTo("Franchise id must be a valid ObjectId");
 
         verifyNoInteractions(storeUseCase);
     }
 
     @Test
     void shouldRejectBlankName() {
-        webTestClient.post().uri(STOREES_URI, FRANCHISE_ID)
+        webTestClient.post().uri(STORES_URI, FRANCHISE_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("name", " "))
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody()
                 .jsonPath("$.errors[0].field").isEqualTo("name")
-                .jsonPath("$.errors[0].message").isEqualTo("is required and must not be blank");
+                .jsonPath("$.errors[0].message").isEqualTo("Store name is required");
 
         verifyNoInteractions(storeUseCase);
     }
 
     @Test
     void shouldRejectNameLongerThanMaxLength() {
-        webTestClient.post().uri(STOREES_URI, FRANCHISE_ID)
+        webTestClient.post().uri(STORES_URI, FRANCHISE_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("name", "a".repeat(101)))
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody()
-                .jsonPath("$.errors[0].message").isEqualTo("must have at most 100 characters");
+                .jsonPath("$.errors[0].message").isEqualTo("Store name must have at most 100 characters");
 
         verifyNoInteractions(storeUseCase);
     }
 
     @Test
     void shouldRejectEmptyBody() {
-        webTestClient.post().uri(STOREES_URI, FRANCHISE_ID)
+        webTestClient.post().uri(STORES_URI, FRANCHISE_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .exchange()
                 .expectStatus().isBadRequest()
@@ -95,7 +95,7 @@ class StoreRouterTest extends RouterTestSupport {
         when(storeUseCase.addStore(FRANCHISE_ID, "Downtown"))
                 .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.FRANCHISE_NOT_FOUND)));
 
-        webTestClient.post().uri(STOREES_URI, FRANCHISE_ID)
+        webTestClient.post().uri(STORES_URI, FRANCHISE_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("name", "Downtown"))
                 .exchange()
@@ -113,7 +113,7 @@ class StoreRouterTest extends RouterTestSupport {
         when(storeUseCase.addStore(FRANCHISE_ID, "Downtown"))
                 .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.STORE_ALREADY_EXISTS)));
 
-        webTestClient.post().uri(STOREES_URI, FRANCHISE_ID)
+        webTestClient.post().uri(STORES_URI, FRANCHISE_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("name", "Downtown"))
                 .exchange()
@@ -125,7 +125,7 @@ class StoreRouterTest extends RouterTestSupport {
 
     @Test
     void shouldRejectUnsupportedMediaType() {
-        webTestClient.post().uri(STOREES_URI, FRANCHISE_ID)
+        webTestClient.post().uri(STORES_URI, FRANCHISE_ID)
                 .contentType(MediaType.TEXT_PLAIN)
                 .bodyValue("Downtown")
                 .exchange()

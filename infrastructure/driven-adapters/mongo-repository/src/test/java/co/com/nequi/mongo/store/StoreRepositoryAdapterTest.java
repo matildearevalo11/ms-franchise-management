@@ -4,10 +4,10 @@ import co.com.nequi.model.exception.BusinessErrorCode;
 import co.com.nequi.model.exception.BusinessException;
 import co.com.nequi.model.store.Store;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.Test;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.reactivecommons.utils.ObjectMapperImp;
 import org.springframework.dao.DuplicateKeyException;
 import reactor.core.publisher.Mono;
@@ -52,6 +52,15 @@ class StoreRepositoryAdapterTest {
                 .expectErrorMatches(error -> error instanceof BusinessException business
                         && business.getErrorCode() == BusinessErrorCode.STORE_ALREADY_EXISTS)
                 .verify();
+    }
+
+    @Test
+    void shouldCheckWhetherTheStoreBelongsToTheFranchise() {
+        when(repository.existsByIdAndFranchiseId("s1", "f1")).thenReturn(Mono.just(true));
+
+        StepVerifier.create(adapter.existsByIdAndFranchiseId("s1", "f1"))
+                .expectNext(true)
+                .verifyComplete();
     }
 
     @Test
