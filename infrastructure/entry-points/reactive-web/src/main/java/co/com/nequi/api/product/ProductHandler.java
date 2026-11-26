@@ -13,6 +13,7 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 import reactor.core.publisher.Mono;
 
 import static co.com.nequi.api.ApiPaths.FRANCHISE_ID;
+import static co.com.nequi.api.ApiPaths.PRODUCT_ID;
 import static co.com.nequi.api.ApiPaths.STORE_ID;
 
 @Component
@@ -32,6 +33,16 @@ public class ProductHandler {
                         input.getT1(), input.getT2(), input.getT3().name(), input.getT3().stock()))
                 .map(ProductResponse::from)
                 .flatMap(product -> ResponseFactory.created(request, product.id(), product))
+                .onErrorResume(error -> errorHandler.handle(error, request));
+    }
+
+    public Mono<ServerResponse> deleteProduct(ServerRequest request) {
+        return Mono.zip(
+                        requestValidator.pathId(request, FRANCHISE_ID),
+                        requestValidator.pathId(request, STORE_ID),
+                        requestValidator.pathId(request, PRODUCT_ID))
+                .flatMap(ids -> productUseCase.deleteProduct(ids.getT1(), ids.getT2(), ids.getT3()))
+                .then(ServerResponse.noContent().build())
                 .onErrorResume(error -> errorHandler.handle(error, request));
     }
 }

@@ -9,6 +9,7 @@ import reactor.core.publisher.Mono;
 
 import static co.com.nequi.model.exception.BusinessErrorCode.FRANCHISE_NOT_FOUND;
 import static co.com.nequi.model.exception.BusinessErrorCode.PRODUCT_ALREADY_EXISTS;
+import static co.com.nequi.model.exception.BusinessErrorCode.PRODUCT_NOT_FOUND;
 import static co.com.nequi.model.exception.BusinessErrorCode.STORE_NOT_FOUND;
 import static co.com.nequi.usecase.rule.BusinessRules.forbid;
 import static co.com.nequi.usecase.rule.BusinessRules.require;
@@ -23,9 +24,7 @@ public class ProductUseCase {
     public Mono<Product> addProduct(String franchiseId, String storeId, String name, Integer stock) {
         return Mono.just(name)
                 .map(String::trim)
-                .flatMap(trimmedName -> require(() -> franchiseRepository.existsById(franchiseId), FRANCHISE_NOT_FOUND)
-                        .then(require(() -> storeRepository.existsByIdAndFranchiseId(storeId, franchiseId),
-                                STORE_NOT_FOUND))
+                .flatMap(trimmedName -> requireStoreOfFranchise(franchiseId, storeId)
                         .then(forbid(() -> productRepository.existsByNameAndStoreId(trimmedName, storeId),
                                 PRODUCT_ALREADY_EXISTS))
                         .then(Mono.fromSupplier(() -> Product.builder()
@@ -34,5 +33,16 @@ public class ProductUseCase {
                                 .storeId(storeId)
                                 .build())))
                 .flatMap(productRepository::create);
+    }
+
+    public Mono<Void> deleteProduct(String franchiseId, String storeId, String productId) {
+        return requireStoreOfFranchise(franchiseId, storeId)
+                .then(require(() -> productRepository.existsByIdAndStoreId(productId, storeId), PRODUCT_NOT_FOUND))
+                .then(Mono.defer(() -> productRepository.deleteById(productId)));
+    }
+
+    private Mono<Void> requireStoreOfFranchise(String franchiseId, String storeId) {
+        return require(() -> franchiseRepository.existsById(franchiseId), FRANCHISE_NOT_FOUND)
+                .then(require(() -> storeRepository.existsByIdAndFranchiseId(storeId, franchiseId), STORE_NOT_FOUND));
     }
 }

@@ -202,6 +202,52 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void shouldDeleteProductAndReturnNotFoundWhenDeletingItAgain() {
+        String franchiseId = createFranchise("Delete Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+        String productUri = productsOf(franchiseId, storeId) + "/" + createProduct(franchiseId, storeId, "Fries");
+
+        webTestClient.delete().uri(productUri)
+                .exchange()
+                .expectStatus().isNoContent()
+                .expectBody().isEmpty();
+
+        webTestClient.delete().uri(productUri)
+                .exchange()
+                .expectStatus().isNotFound()
+                .expectBody().jsonPath("$.code").isEqualTo("PRODUCT_NOT_FOUND");
+    }
+
+    @Test
+    void shouldAllowReusingTheNameOfADeletedProduct() {
+        String franchiseId = createFranchise("Reuse Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+        String productId = createProduct(franchiseId, storeId, "Fries");
+
+        webTestClient.delete().uri(productsOf(franchiseId, storeId) + "/" + productId)
+                .exchange()
+                .expectStatus().isNoContent();
+
+        post(productsOf(franchiseId, storeId), product("Fries", 3)).expectStatus().isCreated();
+    }
+
+    @Test
+    void shouldNotDeleteProductThroughAnotherStore() {
+        String franchiseId = createFranchise("Cross Store Burgers");
+        String ownerStoreId = createStore(franchiseId, "Owner");
+        String otherStoreId = createStore(franchiseId, "Other");
+        String productId = createProduct(franchiseId, ownerStoreId, "Fries");
+
+        webTestClient.delete().uri(productsOf(franchiseId, otherStoreId) + "/" + productId)
+                .exchange()
+                .expectStatus().isNotFound()
+                .expectBody().jsonPath("$.code").isEqualTo("PRODUCT_NOT_FOUND");
+
+        post(productsOf(franchiseId, ownerStoreId), product("Fries", 1))
+                .expectStatus().isEqualTo(409);
+    }
+
+    @Test
     void shouldCreateTheUniqueIndexesDeclaredOnTheDocuments() {
         assertUniqueIndex(FranchiseDocument.class, "uk_franchise_name_key");
         assertUniqueIndex(StoreDocument.class, "uk_store_franchise_name_key");
@@ -217,7 +263,9 @@ class ApiIntegrationTest {
                 .jsonPath("$.paths['/api/v1/franchises'].post.operationId").isEqualTo("createFranchise")
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores'].post.operationId").isEqualTo("addStore")
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products'].post.operationId")
-                .isEqualTo("addProduct");
+                .isEqualTo("addProduct")
+                .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}'].delete.operationId")
+                .isEqualTo("deleteProduct");
 
         webTestClient.get().uri("/actuator/health")
                 .exchange()
@@ -237,6 +285,10 @@ class ApiIntegrationTest {
 
     private String createStore(String franchiseId, String name) {
         return createdId(post(storesOf(franchiseId), named(name)));
+    }
+
+    private String createProduct(String franchiseId, String storeId, String name) {
+        return createdId(post(productsOf(franchiseId, storeId), product(name, 10)));
     }
 
     private static String createdId(WebTestClient.ResponseSpec response) {

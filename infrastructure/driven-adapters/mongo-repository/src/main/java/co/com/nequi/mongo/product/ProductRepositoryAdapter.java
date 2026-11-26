@@ -28,6 +28,11 @@ public class ProductRepositoryAdapter
     }
 
     @Override
+    public Mono<Boolean> existsByIdAndStoreId(String id, String storeId) {
+        return repository.existsByIdAndStoreId(id, storeId);
+    }
+
+    @Override
     public Mono<Boolean> existsByNameAndStoreId(String name, String storeId) {
         return repository.existsByNameKeyAndStoreId(NameKey.of(name), storeId);
     }

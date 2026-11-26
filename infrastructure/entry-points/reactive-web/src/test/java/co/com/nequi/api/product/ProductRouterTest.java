@@ -175,6 +175,70 @@ class ProductRouterTest extends RouterTestSupport {
                 .jsonPath("$.code").isEqualTo("UNSUPPORTED_MEDIA_TYPE");
     }
 
+    @Test
+    void shouldDeleteProductWithNoContent() {
+        when(productUseCase.deleteProduct(FRANCHISE_ID, STORE_ID, PRODUCT_ID)).thenReturn(Mono.empty());
+
+        delete(FRANCHISE_ID, STORE_ID, PRODUCT_ID)
+                .expectStatus().isNoContent()
+                .expectBody().isEmpty();
+    }
+
+    @Test
+    void shouldRejectInvalidProductIdOnDelete() {
+        delete(FRANCHISE_ID, STORE_ID, "123")
+                .expectStatus().isBadRequest()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("INVALID_REQUEST")
+                .jsonPath("$.errors[0].field").isEqualTo("productId")
+                .jsonPath("$.errors[0].message").isEqualTo("Product id must be a valid ObjectId");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldRejectInvalidStoreIdOnDelete() {
+        delete(FRANCHISE_ID, "not-an-object-id", PRODUCT_ID)
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].field").isEqualTo("storeId");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenDeletingProductThatIsNotInTheStore() {
+        when(productUseCase.deleteProduct(FRANCHISE_ID, STORE_ID, PRODUCT_ID))
+                .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.PRODUCT_NOT_FOUND)));
+
+        delete(FRANCHISE_ID, STORE_ID, PRODUCT_ID)
+                .expectStatus().isNotFound()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Not Found")
+                .jsonPath("$.detail").isEqualTo("Product was not found in the store")
+                .jsonPath("$.code").isEqualTo("PRODUCT_NOT_FOUND")
+                .jsonPath("$.instance").isEqualTo(
+                        "/api/v1/franchises/" + FRANCHISE_ID + "/stores/" + STORE_ID + "/products/" + PRODUCT_ID);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenDeletingFromStoreOfAnotherFranchise() {
+        when(productUseCase.deleteProduct(FRANCHISE_ID, STORE_ID, PRODUCT_ID))
+                .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.STORE_NOT_FOUND)));
+
+        delete(FRANCHISE_ID, STORE_ID, PRODUCT_ID)
+                .expectStatus().isNotFound()
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("STORE_NOT_FOUND");
+    }
+
+    private WebTestClient.ResponseSpec delete(String franchiseId, String storeId, String productId) {
+        return webTestClient.delete().uri(PRODUCTS_URI + "/{productId}", franchiseId, storeId, productId)
+                .exchange();
+    }
+
     private WebTestClient.ResponseSpec post(String franchiseId, String storeId, Map<String, Object> body) {
         return webTestClient.post().uri(PRODUCTS_URI, franchiseId, storeId)
                 .contentType(MediaType.APPLICATION_JSON)
