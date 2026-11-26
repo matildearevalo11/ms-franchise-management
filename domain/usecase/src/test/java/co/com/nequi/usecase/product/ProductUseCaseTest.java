@@ -1,0 +1,140 @@
+package co.com.nequi.usecase.product;
+
+import co.com.nequi.model.exception.BusinessErrorCode;
+import co.com.nequi.model.exception.BusinessException;
+import co.com.nequi.model.franchise.gateways.FranchiseRepository;
+import co.com.nequi.model.product.Product;
+import co.com.nequi.model.product.gateways.ProductRepository;
+import co.com.nequi.model.store.gateways.StoreRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class ProductUseCaseTest {
+
+    private static final String FRANCHISE_ID = "6745f1c2e4b0a1b2c3d4e5f6";
+    private static final String STORE_ID = "6745f1c2e4b0a1b2c3d4e5f7";
+
+    @Mock
+    private ProductRepository productRepository;
+
+    @Mock
+    private StoreRepository storeRepository;
+
+    @Mock
+    private FranchiseRepository franchiseRepository;
+
+    @InjectMocks
+    private ProductUseCase productUseCase;
+
+    @Test
+    void shouldAddProductLeavingTheIdToTheRepository() {
+        givenStoreOfTheFranchise();
+        when(productRepository.existsByNameAndStoreId("Double Burger", STORE_ID)).thenReturn(Mono.just(false));
+        when(productRepository.create(any(Product.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(productUseCase.addProduct(FRANCHISE_ID, STORE_ID, "Double Burger", 50))
+                .assertNext(product -> {
+                    assertThat(product.getId()).isNull();
+                    assertThat(product.getName()).isEqualTo("Double Burger");
+                    assertThat(product.getStock()).isEqualTo(50);
+                    assertThat(product.getStoreId()).isEqualTo(STORE_ID);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldAddProductWithZeroStock() {
+        givenStoreOfTheFranchise();
+        when(productRepository.existsByNameAndStoreId("Fries", STORE_ID)).thenReturn(Mono.just(false));
+        when(productRepository.create(any(Product.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(productUseCase.addProduct(FRANCHISE_ID, STORE_ID, "Fries", 0))
+                .assertNext(product -> assertThat(product.getStock()).isZero())
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldTrimNameBeforeCheckingAndCreating() {
+        givenStoreOfTheFranchise();
+        when(productRepository.existsByNameAndStoreId("Double Burger", STORE_ID)).thenReturn(Mono.just(false));
+        when(productRepository.create(any(Product.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(productUseCase.addProduct(FRANCHISE_ID, STORE_ID, "  Double Burger  ", 50))
+                .expectNextCount(1)
+                .verifyComplete();
+
+        ArgumentCaptor<Product> created = ArgumentCaptor.forClass(Product.class);
+        verify(productRepository).create(created.capture());
+        assertThat(created.getValue().getName()).isEqualTo("Double Burger");
+    }
+
+    @Test
+    void shouldNotAddProductWhenFranchiseDoesNotExist() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(false));
+
+        StepVerifier.create(productUseCase.addProduct(FRANCHISE_ID, STORE_ID, "Double Burger", 50))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.FRANCHISE_NOT_FOUND))
+                .verify();
+
+        verifyNoInteractions(storeRepository, productRepository);
+    }
+
+    @Test
+    void shouldNotAddProductWhenStoreDoesNotBelongToTheFranchise() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(true));
+        when(storeRepository.existsByIdAndFranchiseId(STORE_ID, FRANCHISE_ID)).thenReturn(Mono.just(false));
+
+        StepVerifier.create(productUseCase.addProduct(FRANCHISE_ID, STORE_ID, "Double Burger", 50))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.STORE_NOT_FOUND))
+                .verify();
+
+        verifyNoInteractions(productRepository);
+    }
+
+    @Test
+    void shouldNotAddProductWithDuplicatedNameInTheSameStore() {
+        givenStoreOfTheFranchise();
+        when(productRepository.existsByNameAndStoreId("Double Burger", STORE_ID)).thenReturn(Mono.just(true));
+
+        StepVerifier.create(productUseCase.addProduct(FRANCHISE_ID, STORE_ID, "Double Burger", 50))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.PRODUCT_ALREADY_EXISTS))
+                .verify();
+
+        verify(productRepository, never()).create(any());
+    }
+
+    @Test
+    void shouldPropagateDuplicateDetectedWhileCreating() {
+        givenStoreOfTheFranchise();
+        when(productRepository.existsByNameAndStoreId("Double Burger", STORE_ID)).thenReturn(Mono.just(false));
+        when(productRepository.create(any(Product.class)))
+                .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.PRODUCT_ALREADY_EXISTS)));
+
+        StepVerifier.create(productUseCase.addProduct(FRANCHISE_ID, STORE_ID, "Double Burger", 50))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.PRODUCT_ALREADY_EXISTS))
+                .verify();
+    }
+
+    private void givenStoreOfTheFranchise() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(true));
+        when(storeRepository.existsByIdAndFranchiseId(STORE_ID, FRANCHISE_ID)).thenReturn(Mono.just(true));
+    }
+
+    private static boolean isBusinessError(Throwable error, BusinessErrorCode code) {
+        return error instanceof BusinessException business && business.getErrorCode() == code;
+    }
+}

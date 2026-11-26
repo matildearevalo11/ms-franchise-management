@@ -1,7 +1,7 @@
 package co.com.nequi.api.franchise;
 
+import co.com.nequi.api.dto.FranchiseRequest;
 import co.com.nequi.api.dto.FranchiseResponse;
-import co.com.nequi.api.dto.NameRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.reactive.function.server.RouterFunction;
 import org.springframework.web.reactive.function.server.ServerResponse;
 
+import static co.com.nequi.api.ApiPaths.FRANCHISES;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 import static org.springframework.web.reactive.function.server.RequestPredicates.POST;
@@ -24,14 +25,12 @@ import static org.springframework.web.reactive.function.server.RouterFunctions.r
 @Configuration
 public class FranchiseRouter {
 
-    private static final String FRANCHISES = "/api/v1/franchises";
-
     @Bean
     @RouterOperation(path = FRANCHISES, method = RequestMethod.POST,
             beanClass = FranchiseHandler.class, beanMethod = "createFranchise",
             operation = @Operation(operationId = "createFranchise", summary = "Create a franchise", tags = "Franchises",
                     requestBody = @RequestBody(required = true, content = @Content(mediaType = APPLICATION_JSON_VALUE,
-                            schema = @Schema(implementation = NameRequest.class),
+                            schema = @Schema(implementation = FranchiseRequest.class),
                             examples = @ExampleObject(name = "createFranchise",
                                     value = FranchiseApiExamples.CREATE_REQUEST))),
                     responses = {

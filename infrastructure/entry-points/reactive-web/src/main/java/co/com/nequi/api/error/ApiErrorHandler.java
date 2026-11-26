@@ -26,7 +26,7 @@ import java.util.List;
 public class ApiErrorHandler {
 
     private static final InvalidField UNREADABLE_BODY =
-            new InvalidField("body", "is malformed or has a field of the wrong type");
+            new InvalidField("body", "Request body is malformed or has a field with the wrong type");
 
     private final Clock clock;
 
@@ -52,8 +52,8 @@ public class ApiErrorHandler {
 
     private static HttpStatus statusOf(BusinessErrorCode code) {
         return switch (code) {
-            case FRANCHISE_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case FRANCHISE_ALREADY_EXISTS, STORE_ALREADY_EXISTS -> HttpStatus.CONFLICT;
+            case FRANCHISE_NOT_FOUND, STORE_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case FRANCHISE_ALREADY_EXISTS, STORE_ALREADY_EXISTS, PRODUCT_ALREADY_EXISTS -> HttpStatus.CONFLICT;
         };
     }
 

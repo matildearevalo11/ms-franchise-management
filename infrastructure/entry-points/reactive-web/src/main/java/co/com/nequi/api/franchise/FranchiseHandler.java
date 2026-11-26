@@ -1,7 +1,7 @@
 package co.com.nequi.api.franchise;
 
+import co.com.nequi.api.dto.FranchiseRequest;
 import co.com.nequi.api.dto.FranchiseResponse;
-import co.com.nequi.api.dto.NameRequest;
 import co.com.nequi.api.error.ApiErrorHandler;
 import co.com.nequi.api.response.ResponseFactory;
 import co.com.nequi.api.validation.RequestValidator;
@@ -21,7 +21,7 @@ public class FranchiseHandler {
     private final ApiErrorHandler errorHandler;
 
     public Mono<ServerResponse> createFranchise(ServerRequest request) {
-        return requestValidator.body(request, NameRequest.class)
+        return requestValidator.body(request, FranchiseRequest.class)
                 .flatMap(body -> franchiseUseCase.createFranchise(body.name()))
                 .map(FranchiseResponse::from)
                 .flatMap(franchise -> ResponseFactory.created(request, franchise.id(), franchise))

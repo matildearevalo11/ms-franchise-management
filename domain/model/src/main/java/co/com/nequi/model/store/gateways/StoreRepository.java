@@ -7,5 +7,7 @@ public interface StoreRepository {
 
     Mono<Store> create(Store store);
 
+    Mono<Boolean> existsByIdAndFranchiseId(String id, String franchiseId);
+
     Mono<Boolean> existsByNameAndFranchiseId(String name, String franchiseId);
 }

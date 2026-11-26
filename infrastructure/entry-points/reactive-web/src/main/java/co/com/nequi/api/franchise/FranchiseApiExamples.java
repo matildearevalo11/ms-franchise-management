@@ -10,7 +10,7 @@ final class FranchiseApiExamples {
 
     static final String CREATED = """
             {
-              "id": "7b2e1c3a-9d4f-4b8e-a1c2-5f6e7d8c9b0a",
+              "id": "6745f1c2e4b0a1b2c3d4e5f6",
               "name": "Burger Town"
             }
             """;
@@ -24,7 +24,7 @@ final class FranchiseApiExamples {
               "code": "INVALID_REQUEST",
               "timestamp": "2026-11-25T15:30:00Z",
               "errors": [
-                { "field": "name", "message": "is required and must not be blank" }
+                { "field": "name", "message": "Franchise name is required" }
               ]
             }
             """;

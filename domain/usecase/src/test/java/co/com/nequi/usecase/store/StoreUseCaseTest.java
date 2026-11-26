@@ -3,14 +3,14 @@ package co.com.nequi.usecase.store;
 import co.com.nequi.model.exception.BusinessErrorCode;
 import co.com.nequi.model.exception.BusinessException;
 import co.com.nequi.model.franchise.gateways.FranchiseRepository;
-import co.com.nequi.model.store.gateways.StoreRepository;
 import co.com.nequi.model.store.Store;
-import org.junit.jupiter.api.extension.ExtendWith;
+import co.com.nequi.model.store.gateways.StoreRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -24,7 +24,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class StoreUseCaseTest {
 
-    private static final String FRANCHISE_ID = "7b2e1c3a-9d4f-4b8e-a1c2-5f6e7d8c9b0a";
+    private static final String FRANCHISE_ID = "6745f1c2e4b0a1b2c3d4e5f6";
 
     @Mock
     private StoreRepository storeRepository;
@@ -36,14 +36,14 @@ class StoreUseCaseTest {
     private StoreUseCase storeUseCase;
 
     @Test
-    void shouldAddStoreToExistingFranchise() {
+    void shouldAddStoreLeavingTheIdToTheRepository() {
         when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(true));
         when(storeRepository.existsByNameAndFranchiseId("Downtown", FRANCHISE_ID)).thenReturn(Mono.just(false));
         when(storeRepository.create(any(Store.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
 
         StepVerifier.create(storeUseCase.addStore(FRANCHISE_ID, "Downtown"))
                 .assertNext(store -> {
-                    assertThat(store.getId()).isNotBlank();
+                    assertThat(store.getId()).isNull();
                     assertThat(store.getName()).isEqualTo("Downtown");
                     assertThat(store.getFranchiseId()).isEqualTo(FRANCHISE_ID);
                 })

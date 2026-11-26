@@ -1,0 +1,38 @@
+package co.com.nequi.usecase.product;
+
+import co.com.nequi.model.franchise.gateways.FranchiseRepository;
+import co.com.nequi.model.product.Product;
+import co.com.nequi.model.product.gateways.ProductRepository;
+import co.com.nequi.model.store.gateways.StoreRepository;
+import lombok.RequiredArgsConstructor;
+import reactor.core.publisher.Mono;
+
+import static co.com.nequi.model.exception.BusinessErrorCode.FRANCHISE_NOT_FOUND;
+import static co.com.nequi.model.exception.BusinessErrorCode.PRODUCT_ALREADY_EXISTS;
+import static co.com.nequi.model.exception.BusinessErrorCode.STORE_NOT_FOUND;
+import static co.com.nequi.usecase.rule.BusinessRules.forbid;
+import static co.com.nequi.usecase.rule.BusinessRules.require;
+
+@RequiredArgsConstructor
+public class ProductUseCase {
+
+    private final ProductRepository productRepository;
+    private final StoreRepository storeRepository;
+    private final FranchiseRepository franchiseRepository;
+
+    public Mono<Product> addProduct(String franchiseId, String storeId, String name, Integer stock) {
+        return Mono.just(name)
+                .map(String::trim)
+                .flatMap(trimmedName -> require(() -> franchiseRepository.existsById(franchiseId), FRANCHISE_NOT_FOUND)
+                        .then(require(() -> storeRepository.existsByIdAndFranchiseId(storeId, franchiseId),
+                                STORE_NOT_FOUND))
+                        .then(forbid(() -> productRepository.existsByNameAndStoreId(trimmedName, storeId),
+                                PRODUCT_ALREADY_EXISTS))
+                        .then(Mono.fromSupplier(() -> Product.builder()
+                                .name(trimmedName)
+                                .stock(stock)
+                                .storeId(storeId)
+                                .build())))
+                .flatMap(productRepository::create);
+    }
+}

@@ -1,15 +1,15 @@
 package co.com.nequi.mongo.franchise;
 
-import co.com.nequi.model.exception.BusinessErrorCode;
-import co.com.nequi.model.exception.BusinessException;
 import co.com.nequi.model.franchise.Franchise;
 import co.com.nequi.model.franchise.gateways.FranchiseRepository;
+import co.com.nequi.mongo.common.DuplicateKeyTranslator;
 import co.com.nequi.mongo.common.NameKey;
 import co.com.nequi.mongo.helper.AdapterOperations;
 import org.reactivecommons.utils.ObjectMapper;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Mono;
+
+import static co.com.nequi.model.exception.BusinessErrorCode.FRANCHISE_ALREADY_EXISTS;
 
 @Repository
 public class FranchiseRepositoryAdapter
@@ -23,8 +23,7 @@ public class FranchiseRepositoryAdapter
     @Override
     public Mono<Franchise> create(Franchise franchise) {
         return repository.insert(toDocument(franchise))
-                .onErrorMap(DuplicateKeyException.class,
-                        duplicate -> new BusinessException(BusinessErrorCode.FRANCHISE_ALREADY_EXISTS))
+                .transform(DuplicateKeyTranslator.toBusinessError(FRANCHISE_ALREADY_EXISTS))
                 .map(this::toEntity);
     }
 

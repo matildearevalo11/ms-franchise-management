@@ -1,6 +1,7 @@
 package co.com.nequi.api.store;
 
-import co.com.nequi.api.dto.NameRequest;
+import co.com.nequi.api.ApiPaths;
+import co.com.nequi.api.dto.StoreRequest;
 import co.com.nequi.api.dto.StoreResponse;
 import co.com.nequi.api.error.ApiErrorHandler;
 import co.com.nequi.api.response.ResponseFactory;
@@ -22,8 +23,8 @@ public class StoreHandler {
 
     public Mono<ServerResponse> addStore(ServerRequest request) {
         return Mono.zip(
-                        requestValidator.pathId(request, StoreRouter.FRANCHISE_ID),
-                        requestValidator.body(request, NameRequest.class))
+                        requestValidator.pathId(request, ApiPaths.FRANCHISE_ID),
+                        requestValidator.body(request, StoreRequest.class))
                 .flatMap(input -> storeUseCase.addStore(input.getT1(), input.getT2().name()))
                 .map(StoreResponse::from)
                 .flatMap(store -> ResponseFactory.created(request, store.id(), store))

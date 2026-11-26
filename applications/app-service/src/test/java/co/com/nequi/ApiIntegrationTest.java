@@ -1,11 +1,13 @@
 package co.com.nequi;
 
 import co.com.nequi.mongo.franchise.FranchiseDocument;
+import co.com.nequi.mongo.product.ProductDocument;
 import co.com.nequi.mongo.store.StoreDocument;
 import de.flapdoodle.embed.mongo.distribution.Version;
 import de.flapdoodle.embed.mongo.transitions.Mongod;
 import de.flapdoodle.embed.mongo.transitions.RunningMongodProcess;
 import de.flapdoodle.reverse.TransitionWalker;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,8 +16,8 @@ import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.data.mongodb.core.index.IndexInfo;
 import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
+import org.springframework.data.mongodb.core.index.IndexInfo;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -24,10 +26,9 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.test.StepVerifier;
 
 import java.time.Duration;
-import java.util.concurrent.TimeUnit;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -72,12 +73,12 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void shouldCreateFranchiseAndPersistTrimmedName() {
-        post(FRANCHISES, "  Integration Burgers  ")
+    void shouldCreateFranchiseWithAnObjectIdGeneratedByMongoDb() {
+        post(FRANCHISES, named("  Integration Burgers  "))
                 .expectStatus().isCreated()
                 .expectHeader().exists("Location")
                 .expectBody()
-                .jsonPath("$.id").isNotEmpty()
+                .jsonPath("$.id").value(id -> assertThat(ObjectId.isValid(String.valueOf(id))).isTrue())
                 .jsonPath("$.name").isEqualTo("Integration Burgers");
     }
 
@@ -85,7 +86,7 @@ class ApiIntegrationTest {
     void shouldRejectDuplicatedFranchiseNameIgnoringCase() {
         createFranchise("Pizza Land");
 
-        post(FRANCHISES, "  PIZZA land ")
+        post(FRANCHISES, named("  PIZZA land "))
                 .expectStatus().isEqualTo(409)
                 .expectBody().jsonPath("$.code").isEqualTo("FRANCHISE_ALREADY_EXISTS");
     }
@@ -96,7 +97,7 @@ class ApiIntegrationTest {
                 .header("X-Forwarded-Proto", "https")
                 .header("X-Forwarded-Host", "api.example.com")
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(Map.of("name", "Forwarded Burgers"))
+                .bodyValue(named("Forwarded Burgers"))
                 .exchange()
                 .expectStatus().isCreated()
                 .expectHeader().value("Location",
@@ -107,7 +108,7 @@ class ApiIntegrationTest {
     void shouldAddStoreToExistingFranchise() {
         String franchiseId = createFranchise("Store Burgers");
 
-        post(storesOf(franchiseId), "  Downtown  ")
+        post(storesOf(franchiseId), named("  Downtown  "))
                 .expectStatus().isCreated()
                 .expectHeader().value("Location",
                         location -> assertThat(location).contains(storesOf(franchiseId) + "/"))
@@ -120,33 +121,91 @@ class ApiIntegrationTest {
     @Test
     void shouldRejectDuplicatedStoreNameInTheSameFranchiseIgnoringCase() {
         String franchiseId = createFranchise("Duplicated Store Burgers");
-        post(storesOf(franchiseId), "Uptown").expectStatus().isCreated();
+        createStore(franchiseId, "Uptown");
 
-        post(storesOf(franchiseId), " UPTOWN ")
+        post(storesOf(franchiseId), named(" UPTOWN "))
                 .expectStatus().isEqualTo(409)
                 .expectBody().jsonPath("$.code").isEqualTo("STORE_ALREADY_EXISTS");
     }
 
     @Test
     void shouldAllowTheSameStoreNameInDifferentFranchises() {
-        String firstFranchiseId = createFranchise("First Shared Burgers");
-        String secondFranchiseId = createFranchise("Second Shared Burgers");
+        createStore(createFranchise("First Shared Burgers"), "Airport");
 
-        post(storesOf(firstFranchiseId), "Airport").expectStatus().isCreated();
-        post(storesOf(secondFranchiseId), "Airport").expectStatus().isCreated();
+        post(storesOf(createFranchise("Second Shared Burgers")), named("Airport"))
+                .expectStatus().isCreated();
     }
 
     @Test
     void shouldReturnNotFoundWhenAddingStoreToMissingFranchise() {
-        post(storesOf(UUID.randomUUID().toString()), "Downtown")
+        post(storesOf(new ObjectId().toHexString()), named("Downtown"))
                 .expectStatus().isNotFound()
                 .expectBody().jsonPath("$.code").isEqualTo("FRANCHISE_NOT_FOUND");
+    }
+
+    @Test
+    void shouldAddProductToStoreOfTheFranchise() {
+        String franchiseId = createFranchise("Product Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+
+        post(productsOf(franchiseId, storeId), product("  Double Burger  ", 50))
+                .expectStatus().isCreated()
+                .expectHeader().value("Location",
+                        location -> assertThat(location).contains(productsOf(franchiseId, storeId) + "/"))
+                .expectBody()
+                .jsonPath("$.id").isNotEmpty()
+                .jsonPath("$.name").isEqualTo("Double Burger")
+                .jsonPath("$.stock").isEqualTo(50)
+                .jsonPath("$.storeId").isEqualTo(storeId);
+    }
+
+    @Test
+    void shouldRejectDuplicatedProductNameInTheSameStoreIgnoringCase() {
+        String franchiseId = createFranchise("Duplicated Product Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+        post(productsOf(franchiseId, storeId), product("Fries", 10)).expectStatus().isCreated();
+
+        post(productsOf(franchiseId, storeId), product(" FRIES ", 5))
+                .expectStatus().isEqualTo(409)
+                .expectBody().jsonPath("$.code").isEqualTo("PRODUCT_ALREADY_EXISTS");
+    }
+
+    @Test
+    void shouldAllowTheSameProductNameInDifferentStores() {
+        String franchiseId = createFranchise("Shared Product Burgers");
+        post(productsOf(franchiseId, createStore(franchiseId, "North")), product("Soda", 1)).expectStatus().isCreated();
+
+        post(productsOf(franchiseId, createStore(franchiseId, "South")), product("Soda", 1))
+                .expectStatus().isCreated();
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenTheStoreBelongsToAnotherFranchise() {
+        String storeOfAnotherFranchise = createStore(createFranchise("Owner Burgers"), "Downtown");
+
+        post(productsOf(createFranchise("Other Burgers"), storeOfAnotherFranchise), product("Fries", 1))
+                .expectStatus().isNotFound()
+                .expectBody().jsonPath("$.code").isEqualTo("STORE_NOT_FOUND");
+    }
+
+    @Test
+    void shouldRejectDecimalStock() {
+        String franchiseId = createFranchise("Decimal Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+
+        webTestClient.post().uri(productsOf(franchiseId, storeId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"name\": \"Fries\", \"stock\": 10.5}")
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody().jsonPath("$.code").isEqualTo("INVALID_REQUEST");
     }
 
     @Test
     void shouldCreateTheUniqueIndexesDeclaredOnTheDocuments() {
         assertUniqueIndex(FranchiseDocument.class, "uk_franchise_name_key");
         assertUniqueIndex(StoreDocument.class, "uk_store_franchise_name_key");
+        assertUniqueIndex(ProductDocument.class, "uk_product_store_name_key");
     }
 
     @Test
@@ -156,31 +215,53 @@ class ApiIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.paths['/api/v1/franchises'].post.operationId").isEqualTo("createFranchise")
-                .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores'].post.operationId").isEqualTo("addStore");
+                .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores'].post.operationId").isEqualTo("addStore")
+                .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products'].post.operationId")
+                .isEqualTo("addProduct");
 
         webTestClient.get().uri("/actuator/health")
                 .exchange()
                 .expectStatus().isOk();
     }
 
-    private WebTestClient.ResponseSpec post(String uri, String name) {
+    private WebTestClient.ResponseSpec post(String uri, Map<String, Object> body) {
         return webTestClient.post().uri(uri)
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(Map.of("name", name))
+                .bodyValue(body)
                 .exchange();
     }
 
     private String createFranchise(String name) {
-        Map<?, ?> franchise = post(FRANCHISES, name)
+        return createdId(post(FRANCHISES, named(name)));
+    }
+
+    private String createStore(String franchiseId, String name) {
+        return createdId(post(storesOf(franchiseId), named(name)));
+    }
+
+    private static String createdId(WebTestClient.ResponseSpec response) {
+        Map<?, ?> created = response
                 .expectStatus().isCreated()
                 .expectBody(Map.class)
                 .returnResult()
                 .getResponseBody();
-        return String.valueOf(Objects.requireNonNull(franchise).get("id"));
+        return String.valueOf(Objects.requireNonNull(created).get("id"));
+    }
+
+    private static Map<String, Object> named(String name) {
+        return Map.of("name", name);
+    }
+
+    private static Map<String, Object> product(String name, int stock) {
+        return Map.of("name", name, "stock", stock);
     }
 
     private static String storesOf(String franchiseId) {
         return FRANCHISES + "/" + franchiseId + "/stores";
+    }
+
+    private static String productsOf(String franchiseId, String storeId) {
+        return storesOf(franchiseId) + "/" + storeId + "/products";
     }
 
     private void assertUniqueIndex(Class<?> documentType, String indexName) {
