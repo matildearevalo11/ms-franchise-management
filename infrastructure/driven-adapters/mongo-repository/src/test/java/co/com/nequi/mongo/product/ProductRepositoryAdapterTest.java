@@ -56,6 +56,25 @@ class ProductRepositoryAdapterTest {
     }
 
     @Test
+    void shouldCheckWhetherTheProductBelongsToTheStore() {
+        when(repository.existsByIdAndStoreId("p1", "s1")).thenReturn(Mono.just(true));
+
+        StepVerifier.create(adapter.existsByIdAndStoreId("p1", "s1"))
+                .expectNext(true)
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldDeleteProductById() {
+        when(repository.deleteById("p1")).thenReturn(Mono.empty());
+
+        StepVerifier.create(adapter.deleteById("p1"))
+                .verifyComplete();
+
+        verify(repository).deleteById("p1");
+    }
+
+    @Test
     void shouldCheckNameInsideTheStoreIgnoringCase() {
         when(repository.existsByNameKeyAndStoreId("double burger", "s1")).thenReturn(Mono.just(true));
 

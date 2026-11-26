@@ -38,6 +38,7 @@ Mutation tests run on demand:
 | `POST` | `/api/v1/franchises` | Create a franchise | `201` |
 | `POST` | `/api/v1/franchises/{franchiseId}/stores` | Add a store to a franchise | `201` |
 | `POST` | `/api/v1/franchises/{franchiseId}/stores/{storeId}/products` | Add a product to a store of the franchise | `201` |
+| `DELETE` | `/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}` | Delete a product from a store of the franchise | `204` |
 
 Errors follow RFC 9457 (`application/problem+json`) with the extensions `code`, `timestamp` and, for invalid requests, `errors`.
 

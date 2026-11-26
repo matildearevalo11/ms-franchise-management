@@ -27,6 +27,7 @@ class ProductUseCaseTest {
 
     private static final String FRANCHISE_ID = "6745f1c2e4b0a1b2c3d4e5f6";
     private static final String STORE_ID = "6745f1c2e4b0a1b2c3d4e5f7";
+    private static final String PRODUCT_ID = "6745f1c2e4b0a1b2c3d4e5f8";
 
     @Mock
     private ProductRepository productRepository;
@@ -127,6 +128,53 @@ class ProductUseCaseTest {
         StepVerifier.create(productUseCase.addProduct(FRANCHISE_ID, STORE_ID, "Double Burger", 50))
                 .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.PRODUCT_ALREADY_EXISTS))
                 .verify();
+    }
+
+    @Test
+    void shouldDeleteProductOfTheStore() {
+        givenStoreOfTheFranchise();
+        when(productRepository.existsByIdAndStoreId(PRODUCT_ID, STORE_ID)).thenReturn(Mono.just(true));
+        when(productRepository.deleteById(PRODUCT_ID)).thenReturn(Mono.empty());
+
+        StepVerifier.create(productUseCase.deleteProduct(FRANCHISE_ID, STORE_ID, PRODUCT_ID))
+                .verifyComplete();
+
+        verify(productRepository).deleteById(PRODUCT_ID);
+    }
+
+    @Test
+    void shouldNotDeleteProductWhenFranchiseDoesNotExist() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(false));
+
+        StepVerifier.create(productUseCase.deleteProduct(FRANCHISE_ID, STORE_ID, PRODUCT_ID))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.FRANCHISE_NOT_FOUND))
+                .verify();
+
+        verifyNoInteractions(storeRepository, productRepository);
+    }
+
+    @Test
+    void shouldNotDeleteProductWhenStoreDoesNotBelongToTheFranchise() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(true));
+        when(storeRepository.existsByIdAndFranchiseId(STORE_ID, FRANCHISE_ID)).thenReturn(Mono.just(false));
+
+        StepVerifier.create(productUseCase.deleteProduct(FRANCHISE_ID, STORE_ID, PRODUCT_ID))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.STORE_NOT_FOUND))
+                .verify();
+
+        verifyNoInteractions(productRepository);
+    }
+
+    @Test
+    void shouldNotDeleteProductThatIsNotInTheStore() {
+        givenStoreOfTheFranchise();
+        when(productRepository.existsByIdAndStoreId(PRODUCT_ID, STORE_ID)).thenReturn(Mono.just(false));
+
+        StepVerifier.create(productUseCase.deleteProduct(FRANCHISE_ID, STORE_ID, PRODUCT_ID))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.PRODUCT_NOT_FOUND))
+                .verify();
+
+        verify(productRepository, never()).deleteById(any());
     }
 
     private void givenStoreOfTheFranchise() {
