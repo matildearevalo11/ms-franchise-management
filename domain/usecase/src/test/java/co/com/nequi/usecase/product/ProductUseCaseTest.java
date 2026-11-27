@@ -28,6 +28,8 @@ class ProductUseCaseTest {
     private static final String FRANCHISE_ID = "6745f1c2e4b0a1b2c3d4e5f6";
     private static final String STORE_ID = "6745f1c2e4b0a1b2c3d4e5f7";
     private static final String PRODUCT_ID = "6745f1c2e4b0a1b2c3d4e5f8";
+    private static final Product STORED_PRODUCT = Product.builder()
+            .id(PRODUCT_ID).name("Double Burger").stock(50).storeId(STORE_ID).build();
 
     @Mock
     private ProductRepository productRepository;
@@ -175,6 +177,63 @@ class ProductUseCaseTest {
                 .verify();
 
         verify(productRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void shouldReplaceTheStockOfTheProduct() {
+        givenStoreOfTheFranchise();
+        when(productRepository.findByIdAndStoreId(PRODUCT_ID, STORE_ID)).thenReturn(Mono.just(STORED_PRODUCT));
+        when(productRepository.update(any(Product.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(productUseCase.updateProductStock(FRANCHISE_ID, STORE_ID, PRODUCT_ID, 120))
+                .expectNext(STORED_PRODUCT.toBuilder().stock(120).build())
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldAllowSettingTheStockToZero() {
+        givenStoreOfTheFranchise();
+        when(productRepository.findByIdAndStoreId(PRODUCT_ID, STORE_ID)).thenReturn(Mono.just(STORED_PRODUCT));
+        when(productRepository.update(any(Product.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(productUseCase.updateProductStock(FRANCHISE_ID, STORE_ID, PRODUCT_ID, 0))
+                .assertNext(product -> assertThat(product.getStock()).isZero())
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldNotUpdateStockWhenFranchiseDoesNotExist() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(false));
+
+        StepVerifier.create(productUseCase.updateProductStock(FRANCHISE_ID, STORE_ID, PRODUCT_ID, 120))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.FRANCHISE_NOT_FOUND))
+                .verify();
+
+        verifyNoInteractions(storeRepository, productRepository);
+    }
+
+    @Test
+    void shouldNotUpdateStockWhenStoreDoesNotBelongToTheFranchise() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(true));
+        when(storeRepository.existsByIdAndFranchiseId(STORE_ID, FRANCHISE_ID)).thenReturn(Mono.just(false));
+
+        StepVerifier.create(productUseCase.updateProductStock(FRANCHISE_ID, STORE_ID, PRODUCT_ID, 120))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.STORE_NOT_FOUND))
+                .verify();
+
+        verifyNoInteractions(productRepository);
+    }
+
+    @Test
+    void shouldNotUpdateStockOfAProductThatIsNotInTheStore() {
+        givenStoreOfTheFranchise();
+        when(productRepository.findByIdAndStoreId(PRODUCT_ID, STORE_ID)).thenReturn(Mono.empty());
+
+        StepVerifier.create(productUseCase.updateProductStock(FRANCHISE_ID, STORE_ID, PRODUCT_ID, 120))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.PRODUCT_NOT_FOUND))
+                .verify();
+
+        verify(productRepository, never()).update(any());
     }
 
     private void givenStoreOfTheFranchise() {

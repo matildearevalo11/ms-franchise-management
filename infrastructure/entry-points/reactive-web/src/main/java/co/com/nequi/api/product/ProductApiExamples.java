@@ -95,6 +95,57 @@ final class ProductApiExamples {
             }
             """;
 
+    static final String STOCK_REQUEST = """
+            {
+              "stock": 120
+            }
+            """;
+
+    static final String STOCK_UPDATED = """
+            {
+              "id": "6745f1c2e4b0a1b2c3d4e5f8",
+              "name": "Double Burger",
+              "stock": 120,
+              "storeId": "6745f1c2e4b0a1b2c3d4e5f7"
+            }
+            """;
+
+    static final String INVALID_STOCK = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Request validation failed",
+              "instance": "/api/v1/franchises/6745f1c2e4b0a1b2c3d4e5f6/stores/6745f1c2e4b0a1b2c3d4e5f7/products/6745f1c2e4b0a1b2c3d4e5f8/stock",
+              "code": "INVALID_REQUEST",
+              "timestamp": "2026-11-25T15:30:00Z",
+              "errors": [
+                { "field": "stock", "message": "Product stock must be greater than or equal to 0" }
+              ]
+            }
+            """;
+
+    static final String STOCK_PRODUCT_NOT_FOUND = """
+            {
+              "title": "Not Found",
+              "status": 404,
+              "detail": "Product was not found in the store",
+              "instance": "/api/v1/franchises/6745f1c2e4b0a1b2c3d4e5f6/stores/6745f1c2e4b0a1b2c3d4e5f7/products/6745f1c2e4b0a1b2c3d4e5f8/stock",
+              "code": "PRODUCT_NOT_FOUND",
+              "timestamp": "2026-11-25T15:30:00Z"
+            }
+            """;
+
+    static final String STOCK_UNSUPPORTED_MEDIA_TYPE = """
+            {
+              "title": "Unsupported Media Type",
+              "status": 415,
+              "detail": "Content-Type must be application/json",
+              "instance": "/api/v1/franchises/6745f1c2e4b0a1b2c3d4e5f6/stores/6745f1c2e4b0a1b2c3d4e5f7/products/6745f1c2e4b0a1b2c3d4e5f8/stock",
+              "code": "UNSUPPORTED_MEDIA_TYPE",
+              "timestamp": "2026-11-25T15:30:00Z"
+            }
+            """;
+
     private ProductApiExamples() {
     }
 }

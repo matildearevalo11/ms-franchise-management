@@ -5,6 +5,8 @@ import reactor.core.publisher.Mono;
 
 public interface ProductMongoRepository extends ReactiveMongoRepository<ProductDocument, String> {
 
+    Mono<ProductDocument> findByIdAndStoreId(String id, String storeId);
+
     Mono<Boolean> existsByIdAndStoreId(String id, String storeId);
 
     Mono<Boolean> existsByNameKeyAndStoreId(String nameKey, String storeId);

@@ -2,6 +2,7 @@ package co.com.nequi.api.product;
 
 import co.com.nequi.api.dto.ProductRequest;
 import co.com.nequi.api.dto.ProductResponse;
+import co.com.nequi.api.dto.StockRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
@@ -23,6 +24,7 @@ import static co.com.nequi.api.ApiPaths.FRANCHISE_ID;
 import static co.com.nequi.api.ApiPaths.PRODUCT;
 import static co.com.nequi.api.ApiPaths.PRODUCTS;
 import static co.com.nequi.api.ApiPaths.PRODUCT_ID;
+import static co.com.nequi.api.ApiPaths.PRODUCT_STOCK;
 import static co.com.nequi.api.ApiPaths.STORE_ID;
 import static co.com.nequi.api.product.ProductApiExamples.FRANCHISE_ID_EXAMPLE;
 import static co.com.nequi.api.product.ProductApiExamples.PRODUCT_ID_EXAMPLE;
@@ -30,6 +32,7 @@ import static co.com.nequi.api.product.ProductApiExamples.STORE_ID_EXAMPLE;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 import static org.springframework.web.reactive.function.server.RequestPredicates.DELETE;
+import static org.springframework.web.reactive.function.server.RequestPredicates.PATCH;
 import static org.springframework.web.reactive.function.server.RequestPredicates.POST;
 import static org.springframework.web.reactive.function.server.RouterFunctions.route;
 
@@ -101,10 +104,49 @@ public class ProductRouter {
                                                     schema = @Schema(implementation = ProblemDetail.class),
                                                     examples = @ExampleObject(name = "productNotFound",
                                                             value = ProductApiExamples.PRODUCT_NOT_FOUND)))
+                            })),
+            @RouterOperation(path = PRODUCT_STOCK, method = RequestMethod.PATCH,
+                    beanClass = ProductHandler.class, beanMethod = "updateProductStock",
+                    operation = @Operation(operationId = "updateProductStock", summary = "Replace the stock of a product",
+                            tags = "Products",
+                            parameters = {
+                                    @Parameter(in = ParameterIn.PATH, name = FRANCHISE_ID, required = true,
+                                            description = "Franchise identifier (ObjectId)", example = FRANCHISE_ID_EXAMPLE),
+                                    @Parameter(in = ParameterIn.PATH, name = STORE_ID, required = true,
+                                            description = "Store identifier (ObjectId)", example = STORE_ID_EXAMPLE),
+                                    @Parameter(in = ParameterIn.PATH, name = PRODUCT_ID, required = true,
+                                            description = "Product identifier (ObjectId)", example = PRODUCT_ID_EXAMPLE)
+                            },
+                            requestBody = @RequestBody(required = true, content = @Content(mediaType = APPLICATION_JSON_VALUE,
+                                    schema = @Schema(implementation = StockRequest.class),
+                                    examples = @ExampleObject(name = "updateStock", value = ProductApiExamples.STOCK_REQUEST))),
+                            responses = {
+                                    @ApiResponse(responseCode = "200", description = "Stock updated",
+                                            content = @Content(mediaType = APPLICATION_JSON_VALUE,
+                                                    schema = @Schema(implementation = ProductResponse.class),
+                                                    examples = @ExampleObject(name = "stockUpdated",
+                                                            value = ProductApiExamples.STOCK_UPDATED))),
+                                    @ApiResponse(responseCode = "400", description = "Invalid identifiers or request body",
+                                            content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
+                                                    schema = @Schema(implementation = ProblemDetail.class),
+                                                    examples = @ExampleObject(name = "invalidStock",
+                                                            value = ProductApiExamples.INVALID_STOCK))),
+                                    @ApiResponse(responseCode = "404",
+                                            description = "Franchise not found, store not found in the franchise, or product not found in the store",
+                                            content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
+                                                    schema = @Schema(implementation = ProblemDetail.class),
+                                                    examples = @ExampleObject(name = "productNotFound",
+                                                            value = ProductApiExamples.STOCK_PRODUCT_NOT_FOUND))),
+                                    @ApiResponse(responseCode = "415", description = "Content-Type is not application/json",
+                                            content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
+                                                    schema = @Schema(implementation = ProblemDetail.class),
+                                                    examples = @ExampleObject(name = "unsupportedMediaType",
+                                                            value = ProductApiExamples.STOCK_UNSUPPORTED_MEDIA_TYPE)))
                             }))
     })
     public RouterFunction<ServerResponse> productRoutes(ProductHandler productHandler) {
         return route(POST(PRODUCTS), productHandler::addProduct)
-                .andRoute(DELETE(PRODUCT), productHandler::deleteProduct);
+                .andRoute(DELETE(PRODUCT), productHandler::deleteProduct)
+                .andRoute(PATCH(PRODUCT_STOCK), productHandler::updateProductStock);
     }
 }
