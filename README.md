@@ -40,8 +40,11 @@ Mutation tests run on demand:
 | `POST` | `/api/v1/franchises/{franchiseId}/stores/{storeId}/products` | Add a product to a store of the franchise | `201` |
 | `DELETE` | `/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}` | Delete a product from a store of the franchise | `204` |
 | `PATCH` | `/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}/stock` | Replace the stock of a product of the store | `200` |
+| `GET` | `/api/v1/franchises/{franchiseId}/stores/top-stock-products` | Get the product with the most stock of each store of the franchise | `200` |
 
 The stock update replaces the current value with the one sent (absolute value); it does not add or subtract.
+
+The top stock query returns one product per store (ties go to the alphabetically first name, ignoring case), leaves out stores without products and sorts the list by store name, ignoring case.
 
 Errors follow RFC 9457 (`application/problem+json`) with the extensions `code`, `timestamp` and, for invalid requests, `errors`.
 

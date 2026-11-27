@@ -3,6 +3,7 @@ package co.com.nequi.api.product;
 import co.com.nequi.api.dto.ProductRequest;
 import co.com.nequi.api.dto.ProductResponse;
 import co.com.nequi.api.dto.StockRequest;
+import co.com.nequi.api.dto.StoreTopProductResponse;
 import co.com.nequi.api.error.ApiErrorHandler;
 import co.com.nequi.api.response.ResponseFactory;
 import co.com.nequi.api.validation.RequestValidator;
@@ -48,6 +49,15 @@ public class ProductHandler {
                         input.getT1(), input.getT2(), input.getT3(), input.getT4().stock()))
                 .map(ProductResponse::from)
                 .flatMap(product -> ServerResponse.ok().contentType(MediaType.APPLICATION_JSON).bodyValue(product))
+                .onErrorResume(error -> errorHandler.handle(error, request));
+    }
+
+    public Mono<ServerResponse> getTopStockProducts(ServerRequest request) {
+        return requestValidator.pathId(request, FRANCHISE_ID)
+                .flatMap(franchiseId -> productUseCase.getTopStockProducts(franchiseId)
+                        .map(StoreTopProductResponse::from)
+                        .collectList())
+                .flatMap(topProducts -> ServerResponse.ok().contentType(MediaType.APPLICATION_JSON).bodyValue(topProducts))
                 .onErrorResume(error -> errorHandler.handle(error, request));
     }
 

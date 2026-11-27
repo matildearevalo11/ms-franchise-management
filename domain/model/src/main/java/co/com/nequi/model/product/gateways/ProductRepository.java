@@ -13,6 +13,8 @@ public interface ProductRepository {
 
     Mono<Product> findByIdAndStoreId(String id, String storeId);
 
+    Mono<Product> findTopStockByStoreId(String storeId);
+
     Mono<Boolean> existsByIdAndStoreId(String id, String storeId);
 
     Mono<Boolean> existsByNameAndStoreId(String name, String storeId);

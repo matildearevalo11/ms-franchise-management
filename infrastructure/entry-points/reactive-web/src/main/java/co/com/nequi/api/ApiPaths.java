@@ -8,6 +8,7 @@ public final class ApiPaths {
 
     public static final String FRANCHISES = "/api/v1/franchises";
     public static final String STORES = FRANCHISES + "/{" + FRANCHISE_ID + "}/stores";
+    public static final String TOP_STOCK_PRODUCTS = STORES + "/top-stock-products";
     public static final String PRODUCTS = STORES + "/{" + STORE_ID + "}/products";
     public static final String PRODUCT = PRODUCTS + "/{" + PRODUCT_ID + "}";
     public static final String PRODUCT_STOCK = PRODUCT + "/stock";

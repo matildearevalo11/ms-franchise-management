@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.reactivecommons.utils.ObjectMapperImp;
 import org.springframework.dao.DuplicateKeyException;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -31,6 +32,15 @@ class StoreRepositoryAdapterTest {
     @BeforeEach
     void setUp() {
         adapter = new StoreRepositoryAdapter(repository, new ObjectMapperImp());
+    }
+
+    @Test
+    void shouldFindTheStoresOfTheFranchiseSortedByNameKey() {
+        when(repository.findByFranchiseIdOrderByNameKeyAsc("f1")).thenReturn(Flux.just(DOCUMENT));
+
+        StepVerifier.create(adapter.findByFranchiseIdSortedByName("f1"))
+                .expectNext(STORE)
+                .verifyComplete();
     }
 
     @Test

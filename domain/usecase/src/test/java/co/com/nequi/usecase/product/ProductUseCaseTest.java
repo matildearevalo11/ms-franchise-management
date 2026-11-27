@@ -5,6 +5,8 @@ import co.com.nequi.model.exception.BusinessException;
 import co.com.nequi.model.franchise.gateways.FranchiseRepository;
 import co.com.nequi.model.product.Product;
 import co.com.nequi.model.product.gateways.ProductRepository;
+import co.com.nequi.model.store.Store;
+import co.com.nequi.model.store.StoreTopProduct;
 import co.com.nequi.model.store.gateways.StoreRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,8 +14,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -234,6 +239,56 @@ class ProductUseCaseTest {
                 .verify();
 
         verify(productRepository, never()).update(any());
+    }
+
+    @Test
+    void shouldReturnTheTopStockProductOfEachStoreInTheOrderTheStoresCome() {
+        Store downtown = Store.builder().id("s1").name("Downtown").franchiseId(FRANCHISE_ID).build();
+        Store uptown = Store.builder().id("s2").name("Uptown").franchiseId(FRANCHISE_ID).build();
+        Product burger = Product.builder().id("p1").name("Double Burger").stock(120).storeId("s1").build();
+        Product fries = Product.builder().id("p2").name("Large Fries").stock(80).storeId("s2").build();
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(true));
+        when(storeRepository.findByFranchiseIdSortedByName(FRANCHISE_ID)).thenReturn(Flux.just(downtown, uptown));
+        when(productRepository.findTopStockByStoreId("s1")).thenReturn(Mono.just(burger).delayElement(Duration.ofMillis(50)));
+        when(productRepository.findTopStockByStoreId("s2")).thenReturn(Mono.just(fries));
+
+        StepVerifier.create(productUseCase.getTopStockProducts(FRANCHISE_ID))
+                .expectNext(StoreTopProduct.builder().storeId("s1").storeName("Downtown").product(burger).build())
+                .expectNext(StoreTopProduct.builder().storeId("s2").storeName("Uptown").product(fries).build())
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldLeaveOutStoresWithoutProducts() {
+        Store empty = Store.builder().id("s1").name("Empty").franchiseId(FRANCHISE_ID).build();
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(true));
+        when(storeRepository.findByFranchiseIdSortedByName(FRANCHISE_ID)).thenReturn(Flux.just(empty));
+        when(productRepository.findTopStockByStoreId("s1")).thenReturn(Mono.empty());
+
+        StepVerifier.create(productUseCase.getTopStockProducts(FRANCHISE_ID))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldReturnNothingWhenTheFranchiseHasNoStores() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(true));
+        when(storeRepository.findByFranchiseIdSortedByName(FRANCHISE_ID)).thenReturn(Flux.empty());
+
+        StepVerifier.create(productUseCase.getTopStockProducts(FRANCHISE_ID))
+                .verifyComplete();
+
+        verifyNoInteractions(productRepository);
+    }
+
+    @Test
+    void shouldNotLookForStoresWhenFranchiseDoesNotExist() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(false));
+
+        StepVerifier.create(productUseCase.getTopStockProducts(FRANCHISE_ID))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.FRANCHISE_NOT_FOUND))
+                .verify();
+
+        verifyNoInteractions(storeRepository, productRepository);
     }
 
     private void givenStoreOfTheFranchise() {

@@ -4,9 +4,11 @@ import co.com.nequi.api.RouterTestSupport;
 import co.com.nequi.model.exception.BusinessErrorCode;
 import co.com.nequi.model.exception.BusinessException;
 import co.com.nequi.model.product.Product;
+import co.com.nequi.model.store.StoreTopProduct;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
@@ -355,6 +357,64 @@ class ProductRouterTest extends RouterTestSupport {
                 .jsonPath("$.code").isEqualTo("UNSUPPORTED_MEDIA_TYPE");
 
         verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldReturnTheTopStockProductOfEachStore() {
+        when(productUseCase.getTopStockProducts(FRANCHISE_ID)).thenReturn(Flux.just(
+                StoreTopProduct.builder().storeId(STORE_ID).storeName("Downtown").product(PRODUCT).build()));
+
+        getTopStockProducts(FRANCHISE_ID)
+                .expectStatus().isOk()
+                .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectBody()
+                .jsonPath("$.length()").isEqualTo(1)
+                .jsonPath("$[0].storeId").isEqualTo(STORE_ID)
+                .jsonPath("$[0].storeName").isEqualTo("Downtown")
+                .jsonPath("$[0].product.id").isEqualTo(PRODUCT_ID)
+                .jsonPath("$[0].product.name").isEqualTo("Double Burger")
+                .jsonPath("$[0].product.stock").isEqualTo(50)
+                .jsonPath("$[0].product.storeId").doesNotExist();
+    }
+
+    @Test
+    void shouldReturnAnEmptyListWhenNoStoreHasProducts() {
+        when(productUseCase.getTopStockProducts(FRANCHISE_ID)).thenReturn(Flux.empty());
+
+        getTopStockProducts(FRANCHISE_ID)
+                .expectStatus().isOk()
+                .expectBody().json("[]");
+    }
+
+    @Test
+    void shouldRejectInvalidFranchiseIdOnTopStockProducts() {
+        getTopStockProducts("not-an-object-id")
+                .expectStatus().isBadRequest()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("INVALID_REQUEST")
+                .jsonPath("$.errors[0].field").isEqualTo("franchiseId")
+                .jsonPath("$.errors[0].message").isEqualTo("Franchise id must be a valid ObjectId");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenAskingTopStockProductsOfMissingFranchise() {
+        when(productUseCase.getTopStockProducts(FRANCHISE_ID))
+                .thenReturn(Flux.error(new BusinessException(BusinessErrorCode.FRANCHISE_NOT_FOUND)));
+
+        getTopStockProducts(FRANCHISE_ID)
+                .expectStatus().isNotFound()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("FRANCHISE_NOT_FOUND")
+                .jsonPath("$.instance").isEqualTo("/api/v1/franchises/" + FRANCHISE_ID + "/stores/top-stock-products");
+    }
+
+    private WebTestClient.ResponseSpec getTopStockProducts(String franchiseId) {
+        return webTestClient.get().uri("/api/v1/franchises/{franchiseId}/stores/top-stock-products", franchiseId)
+                .exchange();
     }
 
     private WebTestClient.ResponseSpec patchStock(String productId, Map<String, Object> body) {

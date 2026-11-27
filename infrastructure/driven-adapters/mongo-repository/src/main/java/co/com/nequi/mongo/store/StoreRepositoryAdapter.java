@@ -7,6 +7,7 @@ import co.com.nequi.mongo.common.NameKey;
 import co.com.nequi.mongo.helper.AdapterOperations;
 import org.reactivecommons.utils.ObjectMapper;
 import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import static co.com.nequi.model.exception.BusinessErrorCode.STORE_ALREADY_EXISTS;
@@ -25,6 +26,11 @@ public class StoreRepositoryAdapter
         return repository.insert(toDocument(store))
                 .transform(DuplicateKeyTranslator.toBusinessError(STORE_ALREADY_EXISTS))
                 .map(this::toEntity);
+    }
+
+    @Override
+    public Flux<Store> findByFranchiseIdSortedByName(String franchiseId) {
+        return doQueryMany(repository.findByFranchiseIdOrderByNameKeyAsc(franchiseId));
     }
 
     @Override

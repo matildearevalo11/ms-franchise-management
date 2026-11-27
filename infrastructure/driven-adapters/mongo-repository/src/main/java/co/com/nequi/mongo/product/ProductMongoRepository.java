@@ -7,6 +7,8 @@ public interface ProductMongoRepository extends ReactiveMongoRepository<ProductD
 
     Mono<ProductDocument> findByIdAndStoreId(String id, String storeId);
 
+    Mono<ProductDocument> findFirstByStoreIdOrderByStockDescNameKeyAsc(String storeId);
+
     Mono<Boolean> existsByIdAndStoreId(String id, String storeId);
 
     Mono<Boolean> existsByNameKeyAndStoreId(String nameKey, String storeId);
