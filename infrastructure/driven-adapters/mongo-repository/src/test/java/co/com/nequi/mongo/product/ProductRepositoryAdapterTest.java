@@ -56,6 +56,34 @@ class ProductRepositoryAdapterTest {
     }
 
     @Test
+    void shouldUpdateProductKeepingTheNormalizedNameKey() {
+        when(repository.save(any(ProductDocument.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(adapter.update(PRODUCT))
+                .expectNext(PRODUCT)
+                .verifyComplete();
+
+        verify(repository).save(DOCUMENT);
+    }
+
+    @Test
+    void shouldFindProductOfTheStore() {
+        when(repository.findByIdAndStoreId("p1", "s1")).thenReturn(Mono.just(DOCUMENT));
+
+        StepVerifier.create(adapter.findByIdAndStoreId("p1", "s1"))
+                .expectNext(PRODUCT)
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldCompleteEmptyWhenTheProductIsNotInTheStore() {
+        when(repository.findByIdAndStoreId("p1", "s2")).thenReturn(Mono.empty());
+
+        StepVerifier.create(adapter.findByIdAndStoreId("p1", "s2"))
+                .verifyComplete();
+    }
+
+    @Test
     void shouldCheckWhetherTheProductBelongsToTheStore() {
         when(repository.existsByIdAndStoreId("p1", "s1")).thenReturn(Mono.just(true));
 

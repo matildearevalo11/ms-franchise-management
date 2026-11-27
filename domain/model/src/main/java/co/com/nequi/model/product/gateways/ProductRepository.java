@@ -7,7 +7,11 @@ public interface ProductRepository {
 
     Mono<Product> create(Product product);
 
+    Mono<Product> update(Product product);
+
     Mono<Void> deleteById(String id);
+
+    Mono<Product> findByIdAndStoreId(String id, String storeId);
 
     Mono<Boolean> existsByIdAndStoreId(String id, String storeId);
 

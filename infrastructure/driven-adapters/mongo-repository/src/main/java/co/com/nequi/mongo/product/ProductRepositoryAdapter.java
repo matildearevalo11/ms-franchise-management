@@ -28,6 +28,17 @@ public class ProductRepositoryAdapter
     }
 
     @Override
+    public Mono<Product> update(Product product) {
+        return repository.save(toDocument(product))
+                .map(this::toEntity);
+    }
+
+    @Override
+    public Mono<Product> findByIdAndStoreId(String id, String storeId) {
+        return doQuery(repository.findByIdAndStoreId(id, storeId));
+    }
+
+    @Override
     public Mono<Boolean> existsByIdAndStoreId(String id, String storeId) {
         return repository.existsByIdAndStoreId(id, storeId);
     }

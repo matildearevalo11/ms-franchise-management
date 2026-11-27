@@ -1,5 +1,6 @@
 package co.com.nequi.usecase.product;
 
+import co.com.nequi.model.exception.BusinessException;
 import co.com.nequi.model.franchise.gateways.FranchiseRepository;
 import co.com.nequi.model.product.Product;
 import co.com.nequi.model.product.gateways.ProductRepository;
@@ -39,6 +40,14 @@ public class ProductUseCase {
         return requireStoreOfFranchise(franchiseId, storeId)
                 .then(require(() -> productRepository.existsByIdAndStoreId(productId, storeId), PRODUCT_NOT_FOUND))
                 .then(Mono.defer(() -> productRepository.deleteById(productId)));
+    }
+
+    public Mono<Product> updateProductStock(String franchiseId, String storeId, String productId, Integer stock) {
+        return requireStoreOfFranchise(franchiseId, storeId)
+                .then(Mono.defer(() -> productRepository.findByIdAndStoreId(productId, storeId)))
+                .switchIfEmpty(Mono.error(() -> new BusinessException(PRODUCT_NOT_FOUND)))
+                .map(product -> product.toBuilder().stock(stock).build())
+                .flatMap(productRepository::update);
     }
 
     private Mono<Void> requireStoreOfFranchise(String franchiseId, String storeId) {

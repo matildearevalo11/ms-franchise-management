@@ -248,6 +248,68 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void shouldReplaceTheStockAndKeepItWhenSendingTheSameValue() {
+        String franchiseId = createFranchise("Stock Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+        String stockUri = productsOf(franchiseId, storeId) + "/" + createProduct(franchiseId, storeId, "Fries") + "/stock";
+
+        patch(stockUri, Map.of("stock", 120))
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.name").isEqualTo("Fries")
+                .jsonPath("$.stock").isEqualTo(120)
+                .jsonPath("$.storeId").isEqualTo(storeId);
+
+        patch(stockUri, Map.of("stock", 120))
+                .expectStatus().isOk()
+                .expectBody().jsonPath("$.stock").isEqualTo(120);
+    }
+
+    @Test
+    void shouldKeepTheProductNameUniqueAfterUpdatingItsStock() {
+        String franchiseId = createFranchise("Unique Stock Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+        String productId = createProduct(franchiseId, storeId, "Fries");
+
+        patch(productsOf(franchiseId, storeId) + "/" + productId + "/stock", Map.of("stock", 0))
+                .expectStatus().isOk();
+
+        post(productsOf(franchiseId, storeId), product(" fries ", 1))
+                .expectStatus().isEqualTo(409)
+                .expectBody().jsonPath("$.code").isEqualTo("PRODUCT_ALREADY_EXISTS");
+    }
+
+    @Test
+    void shouldNotUpdateStockThroughAnotherStore() {
+        String franchiseId = createFranchise("Cross Stock Burgers");
+        String ownerStoreId = createStore(franchiseId, "Owner");
+        String otherStoreId = createStore(franchiseId, "Other");
+        String productId = createProduct(franchiseId, ownerStoreId, "Fries");
+
+        patch(productsOf(franchiseId, otherStoreId) + "/" + productId + "/stock", Map.of("stock", 99))
+                .expectStatus().isNotFound()
+                .expectBody().jsonPath("$.code").isEqualTo("PRODUCT_NOT_FOUND");
+    }
+
+    @Test
+    void shouldRejectDecimalStockWithoutChangingTheStock() {
+        String franchiseId = createFranchise("Decimal Stock Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+        String productId = createProduct(franchiseId, storeId, "Fries");
+
+        webTestClient.patch().uri(productsOf(franchiseId, storeId) + "/" + productId + "/stock")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"stock\": 10.5}")
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody().jsonPath("$.code").isEqualTo("INVALID_REQUEST");
+
+        StepVerifier.create(mongoTemplate.findById(productId, ProductDocument.class).map(ProductDocument::getStock))
+                .expectNext(10)
+                .verifyComplete();
+    }
+
+    @Test
     void shouldCreateTheUniqueIndexesDeclaredOnTheDocuments() {
         assertUniqueIndex(FranchiseDocument.class, "uk_franchise_name_key");
         assertUniqueIndex(StoreDocument.class, "uk_store_franchise_name_key");
@@ -265,7 +327,9 @@ class ApiIntegrationTest {
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products'].post.operationId")
                 .isEqualTo("addProduct")
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}'].delete.operationId")
-                .isEqualTo("deleteProduct");
+                .isEqualTo("deleteProduct")
+                .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}/stock'].patch.operationId")
+                .isEqualTo("updateProductStock");
 
         webTestClient.get().uri("/actuator/health")
                 .exchange()
@@ -274,6 +338,13 @@ class ApiIntegrationTest {
 
     private WebTestClient.ResponseSpec post(String uri, Map<String, Object> body) {
         return webTestClient.post().uri(uri)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .exchange();
+    }
+
+    private WebTestClient.ResponseSpec patch(String uri, Map<String, Object> body) {
+        return webTestClient.patch().uri(uri)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(body)
                 .exchange();

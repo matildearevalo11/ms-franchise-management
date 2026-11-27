@@ -234,6 +234,143 @@ class ProductRouterTest extends RouterTestSupport {
                 .jsonPath("$.code").isEqualTo("STORE_NOT_FOUND");
     }
 
+    @Test
+    void shouldUpdateProductStock() {
+        when(productUseCase.updateProductStock(FRANCHISE_ID, STORE_ID, PRODUCT_ID, 120))
+                .thenReturn(Mono.just(Product.builder().id(PRODUCT_ID).name("Double Burger").stock(120).storeId(STORE_ID).build()));
+
+        patchStock(PRODUCT_ID, Map.of("stock", 120))
+                .expectStatus().isOk()
+                .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(PRODUCT_ID)
+                .jsonPath("$.name").isEqualTo("Double Burger")
+                .jsonPath("$.stock").isEqualTo(120)
+                .jsonPath("$.storeId").isEqualTo(STORE_ID);
+    }
+
+    @Test
+    void shouldAcceptZeroStockOnUpdate() {
+        when(productUseCase.updateProductStock(FRANCHISE_ID, STORE_ID, PRODUCT_ID, 0))
+                .thenReturn(Mono.just(Product.builder().id(PRODUCT_ID).name("Fries").stock(0).storeId(STORE_ID).build()));
+
+        patchStock(PRODUCT_ID, Map.of("stock", 0))
+                .expectStatus().isOk()
+                .expectBody().jsonPath("$.stock").isEqualTo(0);
+    }
+
+    @Test
+    void shouldRejectInvalidProductIdOnStockUpdate() {
+        patchStock("123", Map.of("stock", 1))
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].field").isEqualTo("productId")
+                .jsonPath("$.errors[0].message").isEqualTo("Product id must be a valid ObjectId");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldRejectNegativeStockOnUpdate() {
+        patchStock(PRODUCT_ID, Map.of("stock", -1))
+                .expectStatus().isBadRequest()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("INVALID_REQUEST")
+                .jsonPath("$.errors.length()").isEqualTo(1)
+                .jsonPath("$.errors[0].field").isEqualTo("stock")
+                .jsonPath("$.errors[0].message").isEqualTo("Product stock must be greater than or equal to 0");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldRejectMissingStockOnUpdate() {
+        patchStock(PRODUCT_ID, Map.of())
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].field").isEqualTo("stock")
+                .jsonPath("$.errors[0].message").isEqualTo("Product stock is required");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldRejectDecimalStockOnUpdate() {
+        patchStockRaw("{\"stock\": 10.5}")
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("INVALID_REQUEST")
+                .jsonPath("$.errors[0].field").isEqualTo("body");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldRejectTextStockOnUpdate() {
+        patchStockRaw("{\"stock\": \"ten\"}")
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].field").isEqualTo("body");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldRejectMissingBodyOnStockUpdate() {
+        webTestClient.patch().uri(PRODUCTS_URI + "/{productId}/stock", FRANCHISE_ID, STORE_ID, PRODUCT_ID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].field").isEqualTo("body")
+                .jsonPath("$.errors[0].message").isEqualTo("Request body is required");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenUpdatingStockOfProductThatIsNotInTheStore() {
+        when(productUseCase.updateProductStock(FRANCHISE_ID, STORE_ID, PRODUCT_ID, 120))
+                .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.PRODUCT_NOT_FOUND)));
+
+        patchStock(PRODUCT_ID, Map.of("stock", 120))
+                .expectStatus().isNotFound()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.detail").isEqualTo("Product was not found in the store")
+                .jsonPath("$.code").isEqualTo("PRODUCT_NOT_FOUND")
+                .jsonPath("$.instance").isEqualTo(
+                        "/api/v1/franchises/" + FRANCHISE_ID + "/stores/" + STORE_ID + "/products/" + PRODUCT_ID + "/stock");
+    }
+
+    @Test
+    void shouldRejectUnsupportedMediaTypeOnStockUpdate() {
+        webTestClient.patch().uri(PRODUCTS_URI + "/{productId}/stock", FRANCHISE_ID, STORE_ID, PRODUCT_ID)
+                .contentType(MediaType.TEXT_PLAIN)
+                .bodyValue("120")
+                .exchange()
+                .expectStatus().isEqualTo(415)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("UNSUPPORTED_MEDIA_TYPE");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    private WebTestClient.ResponseSpec patchStock(String productId, Map<String, Object> body) {
+        return webTestClient.patch().uri(PRODUCTS_URI + "/{productId}/stock", FRANCHISE_ID, STORE_ID, productId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .exchange();
+    }
+
+    private WebTestClient.ResponseSpec patchStockRaw(String body) {
+        return webTestClient.patch().uri(PRODUCTS_URI + "/{productId}/stock", FRANCHISE_ID, STORE_ID, PRODUCT_ID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .exchange();
+    }
+
     private WebTestClient.ResponseSpec delete(String franchiseId, String storeId, String productId) {
         return webTestClient.delete().uri(PRODUCTS_URI + "/{productId}", franchiseId, storeId, productId)
                 .exchange();
