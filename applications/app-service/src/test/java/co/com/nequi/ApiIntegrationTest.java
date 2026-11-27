@@ -184,6 +184,52 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void shouldRenameStoreAndAllowSendingTheSameNameAgain() {
+        String franchiseId = createFranchise("Rename Store Burgers");
+        String nameUri = storesOf(franchiseId) + "/" + createStore(franchiseId, "Downtown") + "/name";
+
+        patch(nameUri, named("  Historic Downtown  "))
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.name").isEqualTo("Historic Downtown")
+                .jsonPath("$.franchiseId").isEqualTo(franchiseId);
+
+        patch(nameUri, named("HISTORIC downtown"))
+                .expectStatus().isOk()
+                .expectBody().jsonPath("$.name").isEqualTo("HISTORIC downtown");
+    }
+
+    @Test
+    void shouldRejectRenamingStoreToTheNameOfAnotherStoreOfTheSameFranchise() {
+        String franchiseId = createFranchise("Taken Store Burgers");
+        createStore(franchiseId, "Uptown");
+        String storeId = createStore(franchiseId, "Downtown");
+
+        patch(storesOf(franchiseId) + "/" + storeId + "/name", named(" UPTOWN "))
+                .expectStatus().isEqualTo(409)
+                .expectBody().jsonPath("$.code").isEqualTo("STORE_ALREADY_EXISTS");
+    }
+
+    @Test
+    void shouldAllowRenamingStoreToTheNameOfAStoreOfAnotherFranchise() {
+        createStore(createFranchise("Other Store Burgers"), "Airport");
+        String franchiseId = createFranchise("Own Store Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+
+        patch(storesOf(franchiseId) + "/" + storeId + "/name", named("Airport"))
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenRenamingStoreThroughAnotherFranchise() {
+        String storeOfAnotherFranchise = createStore(createFranchise("Owner Store Burgers"), "Downtown");
+
+        patch(storesOf(createFranchise("Intruder Store Burgers")) + "/" + storeOfAnotherFranchise + "/name", named("Hijacked"))
+                .expectStatus().isNotFound()
+                .expectBody().jsonPath("$.code").isEqualTo("STORE_NOT_FOUND");
+    }
+
+    @Test
     void shouldAddProductToStoreOfTheFranchise() {
         String franchiseId = createFranchise("Product Burgers");
         String storeId = createStore(franchiseId, "Downtown");
@@ -439,6 +485,8 @@ class ApiIntegrationTest {
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/name'].patch.operationId")
                 .isEqualTo("updateFranchiseName")
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores'].post.operationId").isEqualTo("addStore")
+                .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/name'].patch.operationId")
+                .isEqualTo("updateStoreName")
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products'].post.operationId")
                 .isEqualTo("addProduct")
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}'].delete.operationId")

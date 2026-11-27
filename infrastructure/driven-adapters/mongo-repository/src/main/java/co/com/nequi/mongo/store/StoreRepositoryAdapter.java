@@ -29,6 +29,13 @@ public class StoreRepositoryAdapter
     }
 
     @Override
+    public Mono<Store> update(Store store) {
+        return repository.save(toDocument(store))
+                .transform(DuplicateKeyTranslator.toBusinessError(STORE_ALREADY_EXISTS))
+                .map(this::toEntity);
+    }
+
+    @Override
     public Flux<Store> findByFranchiseIdSortedByName(String franchiseId) {
         return doQueryMany(repository.findByFranchiseIdOrderByNameKeyAsc(franchiseId));
     }
@@ -41,6 +48,11 @@ public class StoreRepositoryAdapter
     @Override
     public Mono<Boolean> existsByNameAndFranchiseId(String name, String franchiseId) {
         return repository.existsByNameKeyAndFranchiseId(NameKey.of(name), franchiseId);
+    }
+
+    @Override
+    public Mono<Boolean> existsByNameAndFranchiseIdAndIdNot(String name, String franchiseId, String id) {
+        return repository.existsByNameKeyAndFranchiseIdAndIdNot(NameKey.of(name), franchiseId, id);
     }
 
     private StoreDocument toDocument(Store store) {

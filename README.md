@@ -38,6 +38,7 @@ Mutation tests run on demand:
 | `POST` | `/api/v1/franchises` | Create a franchise | `201` |
 | `PATCH` | `/api/v1/franchises/{franchiseId}/name` | Rename a franchise | `200` |
 | `POST` | `/api/v1/franchises/{franchiseId}/stores` | Add a store to a franchise | `201` |
+| `PATCH` | `/api/v1/franchises/{franchiseId}/stores/{storeId}/name` | Rename a store of the franchise | `200` |
 | `POST` | `/api/v1/franchises/{franchiseId}/stores/{storeId}/products` | Add a product to a store of the franchise | `201` |
 | `DELETE` | `/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}` | Delete a product from a store of the franchise | `204` |
 | `PATCH` | `/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}/stock` | Replace the stock of a product of the store | `200` |

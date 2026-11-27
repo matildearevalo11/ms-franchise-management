@@ -8,6 +8,7 @@ import reactor.core.publisher.Mono;
 
 import static co.com.nequi.model.exception.BusinessErrorCode.FRANCHISE_NOT_FOUND;
 import static co.com.nequi.model.exception.BusinessErrorCode.STORE_ALREADY_EXISTS;
+import static co.com.nequi.model.exception.BusinessErrorCode.STORE_NOT_FOUND;
 import static co.com.nequi.usecase.rule.BusinessRules.forbid;
 import static co.com.nequi.usecase.rule.BusinessRules.require;
 
@@ -28,5 +29,20 @@ public class StoreUseCase {
                                 .franchiseId(franchiseId)
                                 .build())))
                 .flatMap(storeRepository::create);
+    }
+
+    public Mono<Store> updateStoreName(String franchiseId, String storeId, String name) {
+        return Mono.just(name)
+                .map(String::trim)
+                .flatMap(trimmedName -> require(() -> franchiseRepository.existsById(franchiseId), FRANCHISE_NOT_FOUND)
+                        .then(require(() -> storeRepository.existsByIdAndFranchiseId(storeId, franchiseId), STORE_NOT_FOUND))
+                        .then(forbid(() -> storeRepository.existsByNameAndFranchiseIdAndIdNot(trimmedName, franchiseId, storeId),
+                                STORE_ALREADY_EXISTS))
+                        .then(Mono.fromSupplier(() -> Store.builder()
+                                .id(storeId)
+                                .name(trimmedName)
+                                .franchiseId(franchiseId)
+                                .build())))
+                .flatMap(storeRepository::update);
     }
 }

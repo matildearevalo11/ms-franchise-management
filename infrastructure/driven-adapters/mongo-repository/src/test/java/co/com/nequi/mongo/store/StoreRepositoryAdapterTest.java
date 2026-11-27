@@ -65,6 +65,36 @@ class StoreRepositoryAdapterTest {
     }
 
     @Test
+    void shouldUpdateStoreWithNormalizedNameKey() {
+        when(repository.save(any(StoreDocument.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(adapter.update(STORE))
+                .expectNext(STORE)
+                .verifyComplete();
+
+        verify(repository).save(DOCUMENT);
+    }
+
+    @Test
+    void shouldTranslateDuplicateKeyWhileUpdatingIntoBusinessError() {
+        when(repository.save(any(StoreDocument.class))).thenReturn(Mono.error(new DuplicateKeyException("E11000")));
+
+        StepVerifier.create(adapter.update(STORE))
+                .expectErrorMatches(error -> error instanceof BusinessException business
+                        && business.getErrorCode() == BusinessErrorCode.STORE_ALREADY_EXISTS)
+                .verify();
+    }
+
+    @Test
+    void shouldCheckNameOfOtherStoresOfTheFranchiseIgnoringCase() {
+        when(repository.existsByNameKeyAndFranchiseIdAndIdNot("downtown", "f1", "b1")).thenReturn(Mono.just(false));
+
+        StepVerifier.create(adapter.existsByNameAndFranchiseIdAndIdNot("DownTown", "f1", "b1"))
+                .expectNext(false)
+                .verifyComplete();
+    }
+
+    @Test
     void shouldCheckWhetherTheStoreBelongsToTheFranchise() {
         when(repository.existsByIdAndFranchiseId("s1", "f1")).thenReturn(Mono.just(true));
 
