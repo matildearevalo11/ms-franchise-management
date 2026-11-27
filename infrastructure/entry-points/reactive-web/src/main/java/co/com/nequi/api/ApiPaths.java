@@ -10,7 +10,9 @@ public final class ApiPaths {
     public static final String FRANCHISE_NAME = FRANCHISES + "/{" + FRANCHISE_ID + "}/name";
     public static final String STORES = FRANCHISES + "/{" + FRANCHISE_ID + "}/stores";
     public static final String TOP_STOCK_PRODUCTS = STORES + "/top-stock-products";
-    public static final String PRODUCTS = STORES + "/{" + STORE_ID + "}/products";
+    public static final String STORE = STORES + "/{" + STORE_ID + "}";
+    public static final String STORE_NAME = STORE + "/name";
+    public static final String PRODUCTS = STORE + "/products";
     public static final String PRODUCT = PRODUCTS + "/{" + PRODUCT_ID + "}";
     public static final String PRODUCT_STOCK = PRODUCT + "/stock";
 

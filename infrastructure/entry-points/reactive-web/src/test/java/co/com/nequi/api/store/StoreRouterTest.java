@@ -6,6 +6,7 @@ import co.com.nequi.model.exception.BusinessException;
 import co.com.nequi.model.store.Store;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
@@ -132,5 +133,108 @@ class StoreRouterTest extends RouterTestSupport {
                 .expectStatus().isEqualTo(415)
                 .expectBody()
                 .jsonPath("$.code").isEqualTo("UNSUPPORTED_MEDIA_TYPE");
+    }
+
+    @Test
+    void shouldRenameStore() {
+        when(storeUseCase.updateStoreName(FRANCHISE_ID, STORE_ID, "Historic Downtown"))
+                .thenReturn(Mono.just(Store.builder().id(STORE_ID).name("Historic Downtown").franchiseId(FRANCHISE_ID).build()));
+
+        rename(FRANCHISE_ID, STORE_ID, Map.of("name", "Historic Downtown"))
+                .expectStatus().isOk()
+                .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(STORE_ID)
+                .jsonPath("$.name").isEqualTo("Historic Downtown")
+                .jsonPath("$.franchiseId").isEqualTo(FRANCHISE_ID);
+    }
+
+    @Test
+    void shouldRejectInvalidStoreIdOnRename() {
+        rename(FRANCHISE_ID, "123", Map.of("name", "Historic Downtown"))
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].field").isEqualTo("storeId")
+                .jsonPath("$.errors[0].message").isEqualTo("Store id must be a valid ObjectId");
+
+        verifyNoInteractions(storeUseCase);
+    }
+
+    @Test
+    void shouldRejectInvalidFranchiseIdOnRename() {
+        rename("not-an-object-id", STORE_ID, Map.of("name", "Historic Downtown"))
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].field").isEqualTo("franchiseId");
+
+        verifyNoInteractions(storeUseCase);
+    }
+
+    @Test
+    void shouldRejectBlankNameOnRename() {
+        rename(FRANCHISE_ID, STORE_ID, Map.of("name", " "))
+                .expectStatus().isBadRequest()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("INVALID_REQUEST")
+                .jsonPath("$.errors[0].field").isEqualTo("name")
+                .jsonPath("$.errors[0].message").isEqualTo("Store name is required");
+
+        verifyNoInteractions(storeUseCase);
+    }
+
+    @Test
+    void shouldRejectNameLongerThanMaxLengthOnRename() {
+        rename(FRANCHISE_ID, STORE_ID, Map.of("name", "a".repeat(101)))
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].message").isEqualTo("Store name must have at most 100 characters");
+
+        verifyNoInteractions(storeUseCase);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenRenamingStoreOfAnotherFranchise() {
+        when(storeUseCase.updateStoreName(FRANCHISE_ID, STORE_ID, "Historic Downtown"))
+                .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.STORE_NOT_FOUND)));
+
+        rename(FRANCHISE_ID, STORE_ID, Map.of("name", "Historic Downtown"))
+                .expectStatus().isNotFound()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("STORE_NOT_FOUND")
+                .jsonPath("$.detail").isEqualTo("Store was not found in the franchise")
+                .jsonPath("$.instance").isEqualTo("/api/v1/franchises/" + FRANCHISE_ID + "/stores/" + STORE_ID + "/name");
+    }
+
+    @Test
+    void shouldReturnConflictWhenRenamingToTheNameOfAnotherStore() {
+        when(storeUseCase.updateStoreName(FRANCHISE_ID, STORE_ID, "Uptown"))
+                .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.STORE_ALREADY_EXISTS)));
+
+        rename(FRANCHISE_ID, STORE_ID, Map.of("name", "Uptown"))
+                .expectStatus().isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("STORE_ALREADY_EXISTS");
+    }
+
+    @Test
+    void shouldRejectUnsupportedMediaTypeOnRename() {
+        webTestClient.patch().uri(STORES_URI + "/{storeId}/name", FRANCHISE_ID, STORE_ID)
+                .contentType(MediaType.TEXT_PLAIN)
+                .bodyValue("Historic Downtown")
+                .exchange()
+                .expectStatus().isEqualTo(415)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("UNSUPPORTED_MEDIA_TYPE");
+
+        verifyNoInteractions(storeUseCase);
+    }
+
+    private WebTestClient.ResponseSpec rename(String franchiseId, String storeId, Map<String, Object> body) {
+        return webTestClient.patch().uri(STORES_URI + "/{storeId}/name", franchiseId, storeId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .exchange();
     }
 }
