@@ -84,6 +84,15 @@ class ProductRepositoryAdapterTest {
     }
 
     @Test
+    void shouldFindTheTopStockProductOfTheStore() {
+        when(repository.findFirstByStoreIdOrderByStockDescNameKeyAsc("s1")).thenReturn(Mono.just(DOCUMENT));
+
+        StepVerifier.create(adapter.findTopStockByStoreId("s1"))
+                .expectNext(PRODUCT)
+                .verifyComplete();
+    }
+
+    @Test
     void shouldCheckWhetherTheProductBelongsToTheStore() {
         when(repository.existsByIdAndStoreId("p1", "s1")).thenReturn(Mono.just(true));
 

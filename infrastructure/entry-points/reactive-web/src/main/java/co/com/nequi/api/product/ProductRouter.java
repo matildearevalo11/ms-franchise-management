@@ -3,9 +3,11 @@ package co.com.nequi.api.product;
 import co.com.nequi.api.dto.ProductRequest;
 import co.com.nequi.api.dto.ProductResponse;
 import co.com.nequi.api.dto.StockRequest;
+import co.com.nequi.api.dto.StoreTopProductResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -26,12 +28,14 @@ import static co.com.nequi.api.ApiPaths.PRODUCTS;
 import static co.com.nequi.api.ApiPaths.PRODUCT_ID;
 import static co.com.nequi.api.ApiPaths.PRODUCT_STOCK;
 import static co.com.nequi.api.ApiPaths.STORE_ID;
+import static co.com.nequi.api.ApiPaths.TOP_STOCK_PRODUCTS;
 import static co.com.nequi.api.product.ProductApiExamples.FRANCHISE_ID_EXAMPLE;
 import static co.com.nequi.api.product.ProductApiExamples.PRODUCT_ID_EXAMPLE;
 import static co.com.nequi.api.product.ProductApiExamples.STORE_ID_EXAMPLE;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 import static org.springframework.web.reactive.function.server.RequestPredicates.DELETE;
+import static org.springframework.web.reactive.function.server.RequestPredicates.GET;
 import static org.springframework.web.reactive.function.server.RequestPredicates.PATCH;
 import static org.springframework.web.reactive.function.server.RequestPredicates.POST;
 import static org.springframework.web.reactive.function.server.RouterFunctions.route;
@@ -142,11 +146,37 @@ public class ProductRouter {
                                                     schema = @Schema(implementation = ProblemDetail.class),
                                                     examples = @ExampleObject(name = "unsupportedMediaType",
                                                             value = ProductApiExamples.STOCK_UNSUPPORTED_MEDIA_TYPE)))
+                            })),
+            @RouterOperation(path = TOP_STOCK_PRODUCTS, method = RequestMethod.GET,
+                    beanClass = ProductHandler.class, beanMethod = "getTopStockProducts",
+                    operation = @Operation(operationId = "getTopStockProducts",
+                            summary = "Get the product with the most stock of each store of a franchise", tags = "Products",
+                            description = "Stores without products are left out. Ties are broken by product name (case insensitive) "
+                                    + "and the list is sorted by store name (case insensitive).",
+                            parameters = @Parameter(in = ParameterIn.PATH, name = FRANCHISE_ID, required = true,
+                                    description = "Franchise identifier (ObjectId)", example = FRANCHISE_ID_EXAMPLE),
+                            responses = {
+                                    @ApiResponse(responseCode = "200", description = "Top stock product of each store",
+                                            content = @Content(mediaType = APPLICATION_JSON_VALUE,
+                                                    array = @ArraySchema(schema = @Schema(implementation = StoreTopProductResponse.class)),
+                                                    examples = @ExampleObject(name = "topStockProducts",
+                                                            value = ProductApiExamples.TOP_STOCK_PRODUCTS))),
+                                    @ApiResponse(responseCode = "400", description = "Invalid franchise id",
+                                            content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
+                                                    schema = @Schema(implementation = ProblemDetail.class),
+                                                    examples = @ExampleObject(name = "invalidFranchiseId",
+                                                            value = ProductApiExamples.INVALID_FRANCHISE_ID))),
+                                    @ApiResponse(responseCode = "404", description = "Franchise not found",
+                                            content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
+                                                    schema = @Schema(implementation = ProblemDetail.class),
+                                                    examples = @ExampleObject(name = "franchiseNotFound",
+                                                            value = ProductApiExamples.FRANCHISE_NOT_FOUND)))
                             }))
     })
     public RouterFunction<ServerResponse> productRoutes(ProductHandler productHandler) {
         return route(POST(PRODUCTS), productHandler::addProduct)
                 .andRoute(DELETE(PRODUCT), productHandler::deleteProduct)
-                .andRoute(PATCH(PRODUCT_STOCK), productHandler::updateProductStock);
+                .andRoute(PATCH(PRODUCT_STOCK), productHandler::updateProductStock)
+                .andRoute(GET(TOP_STOCK_PRODUCTS), productHandler::getTopStockProducts);
     }
 }

@@ -146,6 +146,54 @@ final class ProductApiExamples {
             }
             """;
 
+    static final String TOP_STOCK_PRODUCTS = """
+            [
+              {
+                "storeId": "6745f1c2e4b0a1b2c3d4e5f7",
+                "storeName": "Downtown",
+                "product": {
+                  "id": "6745f1c2e4b0a1b2c3d4e5f8",
+                  "name": "Double Burger",
+                  "stock": 120
+                }
+              },
+              {
+                "storeId": "6745f1c2e4b0a1b2c3d4e5f9",
+                "storeName": "Uptown",
+                "product": {
+                  "id": "6745f1c2e4b0a1b2c3d4e5fa",
+                  "name": "Large Fries",
+                  "stock": 80
+                }
+              }
+            ]
+            """;
+
+    static final String INVALID_FRANCHISE_ID = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Request validation failed",
+              "instance": "/api/v1/franchises/not-an-object-id/stores/top-stock-products",
+              "code": "INVALID_REQUEST",
+              "timestamp": "2026-11-25T15:30:00Z",
+              "errors": [
+                { "field": "franchiseId", "message": "Franchise id must be a valid ObjectId" }
+              ]
+            }
+            """;
+
+    static final String FRANCHISE_NOT_FOUND = """
+            {
+              "title": "Not Found",
+              "status": 404,
+              "detail": "Franchise was not found",
+              "instance": "/api/v1/franchises/6745f1c2e4b0a1b2c3d4e5f6/stores/top-stock-products",
+              "code": "FRANCHISE_NOT_FOUND",
+              "timestamp": "2026-11-25T15:30:00Z"
+            }
+            """;
+
     private ProductApiExamples() {
     }
 }

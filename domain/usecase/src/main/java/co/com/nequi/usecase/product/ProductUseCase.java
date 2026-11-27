@@ -4,8 +4,11 @@ import co.com.nequi.model.exception.BusinessException;
 import co.com.nequi.model.franchise.gateways.FranchiseRepository;
 import co.com.nequi.model.product.Product;
 import co.com.nequi.model.product.gateways.ProductRepository;
+import co.com.nequi.model.store.Store;
+import co.com.nequi.model.store.StoreTopProduct;
 import co.com.nequi.model.store.gateways.StoreRepository;
 import lombok.RequiredArgsConstructor;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import static co.com.nequi.model.exception.BusinessErrorCode.FRANCHISE_NOT_FOUND;
@@ -17,6 +20,8 @@ import static co.com.nequi.usecase.rule.BusinessRules.require;
 
 @RequiredArgsConstructor
 public class ProductUseCase {
+
+    private static final int TOP_STOCK_CONCURRENCY = 8;
 
     private final ProductRepository productRepository;
     private final StoreRepository storeRepository;
@@ -48,6 +53,21 @@ public class ProductUseCase {
                 .switchIfEmpty(Mono.error(() -> new BusinessException(PRODUCT_NOT_FOUND)))
                 .map(product -> product.toBuilder().stock(stock).build())
                 .flatMap(productRepository::update);
+    }
+
+    public Flux<StoreTopProduct> getTopStockProducts(String franchiseId) {
+        return require(() -> franchiseRepository.existsById(franchiseId), FRANCHISE_NOT_FOUND)
+                .thenMany(Flux.defer(() -> storeRepository.findByFranchiseIdSortedByName(franchiseId)))
+                .flatMapSequential(this::topStockProductOf, TOP_STOCK_CONCURRENCY);
+    }
+
+    private Mono<StoreTopProduct> topStockProductOf(Store store) {
+        return productRepository.findTopStockByStoreId(store.getId())
+                .map(product -> StoreTopProduct.builder()
+                        .storeId(store.getId())
+                        .storeName(store.getName())
+                        .product(product)
+                        .build());
     }
 
     private Mono<Void> requireStoreOfFranchise(String franchiseId, String storeId) {

@@ -310,6 +310,79 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void shouldReturnTheTopStockProductOfEachStoreSortedByStoreName() {
+        String franchiseId = createFranchise("Top Stock Burgers");
+        String uptownId = createStore(franchiseId, "uptown");
+        String downtownId = createStore(franchiseId, "Downtown");
+        createStore(franchiseId, "Airport");
+        post(productsOf(franchiseId, uptownId), product("Soda", 30)).expectStatus().isCreated();
+        String friesId = createdId(post(productsOf(franchiseId, uptownId), product("Large Fries", 80)));
+        post(productsOf(franchiseId, downtownId), product("Salad", 5)).expectStatus().isCreated();
+        String burgerId = createdId(post(productsOf(franchiseId, downtownId), product("Double Burger", 120)));
+
+        webTestClient.get().uri(topStockProductsOf(franchiseId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.length()").isEqualTo(2)
+                .jsonPath("$[0].storeId").isEqualTo(downtownId)
+                .jsonPath("$[0].storeName").isEqualTo("Downtown")
+                .jsonPath("$[0].product.id").isEqualTo(burgerId)
+                .jsonPath("$[0].product.name").isEqualTo("Double Burger")
+                .jsonPath("$[0].product.stock").isEqualTo(120)
+                .jsonPath("$[1].storeId").isEqualTo(uptownId)
+                .jsonPath("$[1].storeName").isEqualTo("uptown")
+                .jsonPath("$[1].product.id").isEqualTo(friesId)
+                .jsonPath("$[1].product.stock").isEqualTo(80);
+    }
+
+    @Test
+    void shouldBreakStockTiesWithTheAlphabeticallyFirstNameIgnoringCase() {
+        String franchiseId = createFranchise("Tie Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+        post(productsOf(franchiseId, storeId), product("Banana Shake", 40)).expectStatus().isCreated();
+        post(productsOf(franchiseId, storeId), product("apple Pie", 40)).expectStatus().isCreated();
+        post(productsOf(franchiseId, storeId), product("Cookie", 10)).expectStatus().isCreated();
+
+        webTestClient.get().uri(topStockProductsOf(franchiseId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.length()").isEqualTo(1)
+                .jsonPath("$[0].product.name").isEqualTo("apple Pie");
+    }
+
+    @Test
+    void shouldIncludeAStoreWhoseOnlyProductHasZeroStock() {
+        String franchiseId = createFranchise("Sold Out Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+        post(productsOf(franchiseId, storeId), product("Fries", 0)).expectStatus().isCreated();
+
+        webTestClient.get().uri(topStockProductsOf(franchiseId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.length()").isEqualTo(1)
+                .jsonPath("$[0].product.stock").isEqualTo(0);
+    }
+
+    @Test
+    void shouldReturnAnEmptyListForAFranchiseWithoutStores() {
+        webTestClient.get().uri(topStockProductsOf(createFranchise("Lonely Burgers")))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody().json("[]");
+    }
+
+    @Test
+    void shouldReturnNotFoundForTopStockProductsOfMissingFranchise() {
+        webTestClient.get().uri(topStockProductsOf(new ObjectId().toHexString()))
+                .exchange()
+                .expectStatus().isNotFound()
+                .expectBody().jsonPath("$.code").isEqualTo("FRANCHISE_NOT_FOUND");
+    }
+
+    @Test
     void shouldCreateTheUniqueIndexesDeclaredOnTheDocuments() {
         assertUniqueIndex(FranchiseDocument.class, "uk_franchise_name_key");
         assertUniqueIndex(StoreDocument.class, "uk_store_franchise_name_key");
@@ -329,7 +402,9 @@ class ApiIntegrationTest {
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}'].delete.operationId")
                 .isEqualTo("deleteProduct")
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}/stock'].patch.operationId")
-                .isEqualTo("updateProductStock");
+                .isEqualTo("updateProductStock")
+                .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/top-stock-products'].get.operationId")
+                .isEqualTo("getTopStockProducts");
 
         webTestClient.get().uri("/actuator/health")
                 .exchange()
@@ -385,6 +460,10 @@ class ApiIntegrationTest {
 
     private static String productsOf(String franchiseId, String storeId) {
         return storesOf(franchiseId) + "/" + storeId + "/products";
+    }
+
+    private static String topStockProductsOf(String franchiseId) {
+        return storesOf(franchiseId) + "/top-stock-products";
     }
 
     private void assertUniqueIndex(Class<?> documentType, String indexName) {

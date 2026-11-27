@@ -39,6 +39,11 @@ public class ProductRepositoryAdapter
     }
 
     @Override
+    public Mono<Product> findTopStockByStoreId(String storeId) {
+        return doQuery(repository.findFirstByStoreIdOrderByStockDescNameKeyAsc(storeId));
+    }
+
+    @Override
     public Mono<Boolean> existsByIdAndStoreId(String id, String storeId) {
         return repository.existsByIdAndStoreId(id, storeId);
     }
