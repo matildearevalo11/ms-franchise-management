@@ -22,6 +22,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class FranchiseUseCaseTest {
 
+    private static final String FRANCHISE_ID = "6745f1c2e4b0a1b2c3d4e5f6";
+
     @Mock
     private FranchiseRepository franchiseRepository;
 
@@ -75,6 +77,53 @@ class FranchiseUseCaseTest {
                 .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.FRANCHISE_ALREADY_EXISTS)));
 
         StepVerifier.create(franchiseUseCase.createFranchise("Burger Town"))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.FRANCHISE_ALREADY_EXISTS))
+                .verify();
+    }
+
+    @Test
+    void shouldRenameFranchiseWithTheTrimmedName() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(true));
+        when(franchiseRepository.existsByNameAndIdNot("Burger Town Premium", FRANCHISE_ID)).thenReturn(Mono.just(false));
+        when(franchiseRepository.update(any(Franchise.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(franchiseUseCase.updateFranchiseName(FRANCHISE_ID, "  Burger Town Premium  "))
+                .expectNext(Franchise.builder().id(FRANCHISE_ID).name("Burger Town Premium").build())
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldNotRenameFranchiseThatDoesNotExist() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(false));
+
+        StepVerifier.create(franchiseUseCase.updateFranchiseName(FRANCHISE_ID, "Burger Town Premium"))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.FRANCHISE_NOT_FOUND))
+                .verify();
+
+        verify(franchiseRepository, never()).existsByNameAndIdNot(any(), any());
+        verify(franchiseRepository, never()).update(any());
+    }
+
+    @Test
+    void shouldNotRenameFranchiseToTheNameOfAnotherFranchise() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(true));
+        when(franchiseRepository.existsByNameAndIdNot("Pizza Land", FRANCHISE_ID)).thenReturn(Mono.just(true));
+
+        StepVerifier.create(franchiseUseCase.updateFranchiseName(FRANCHISE_ID, "Pizza Land"))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.FRANCHISE_ALREADY_EXISTS))
+                .verify();
+
+        verify(franchiseRepository, never()).update(any());
+    }
+
+    @Test
+    void shouldPropagateDuplicateDetectedWhileRenaming() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(true));
+        when(franchiseRepository.existsByNameAndIdNot("Pizza Land", FRANCHISE_ID)).thenReturn(Mono.just(false));
+        when(franchiseRepository.update(any(Franchise.class)))
+                .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.FRANCHISE_ALREADY_EXISTS)));
+
+        StepVerifier.create(franchiseUseCase.updateFranchiseName(FRANCHISE_ID, "Pizza Land"))
                 .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.FRANCHISE_ALREADY_EXISTS))
                 .verify();
     }
