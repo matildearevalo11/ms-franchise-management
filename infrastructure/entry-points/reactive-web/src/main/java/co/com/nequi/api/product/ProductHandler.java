@@ -9,7 +9,6 @@ import co.com.nequi.api.response.ResponseFactory;
 import co.com.nequi.api.validation.RequestValidator;
 import co.com.nequi.usecase.product.ProductUseCase;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
@@ -48,7 +47,7 @@ public class ProductHandler {
                 .flatMap(input -> productUseCase.updateProductStock(
                         input.getT1(), input.getT2(), input.getT3(), input.getT4().stock()))
                 .map(ProductResponse::from)
-                .flatMap(product -> ServerResponse.ok().contentType(MediaType.APPLICATION_JSON).bodyValue(product))
+                .flatMap(ResponseFactory::ok)
                 .onErrorResume(error -> errorHandler.handle(error, request));
     }
 
@@ -57,7 +56,7 @@ public class ProductHandler {
                 .flatMap(franchiseId -> productUseCase.getTopStockProducts(franchiseId)
                         .map(StoreTopProductResponse::from)
                         .collectList())
-                .flatMap(topProducts -> ServerResponse.ok().contentType(MediaType.APPLICATION_JSON).bodyValue(topProducts))
+                .flatMap(ResponseFactory::ok)
                 .onErrorResume(error -> errorHandler.handle(error, request));
     }
 

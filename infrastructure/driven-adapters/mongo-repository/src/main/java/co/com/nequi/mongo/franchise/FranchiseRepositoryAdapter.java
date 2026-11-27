@@ -28,6 +28,13 @@ public class FranchiseRepositoryAdapter
     }
 
     @Override
+    public Mono<Franchise> update(Franchise franchise) {
+        return repository.save(toDocument(franchise))
+                .transform(DuplicateKeyTranslator.toBusinessError(FRANCHISE_ALREADY_EXISTS))
+                .map(this::toEntity);
+    }
+
+    @Override
     public Mono<Boolean> existsById(String id) {
         return repository.existsById(id);
     }
@@ -35,6 +42,11 @@ public class FranchiseRepositoryAdapter
     @Override
     public Mono<Boolean> existsByName(String name) {
         return repository.existsByNameKey(NameKey.of(name));
+    }
+
+    @Override
+    public Mono<Boolean> existsByNameAndIdNot(String name, String id) {
+        return repository.existsByNameKeyAndIdNot(NameKey.of(name), id);
     }
 
     private FranchiseDocument toDocument(Franchise franchise) {

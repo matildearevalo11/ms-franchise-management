@@ -15,4 +15,10 @@ public final class ResponseFactory {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(body);
     }
+
+    public static Mono<ServerResponse> ok(Object body) {
+        return ServerResponse.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body);
+    }
 }

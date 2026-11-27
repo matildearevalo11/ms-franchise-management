@@ -105,6 +105,46 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void shouldRenameFranchiseAndAllowSendingTheSameNameAgain() {
+        String nameUri = FRANCHISES + "/" + createFranchise("Rename Burgers") + "/name";
+
+        patch(nameUri, named("  Rename Burgers Premium  "))
+                .expectStatus().isOk()
+                .expectBody().jsonPath("$.name").isEqualTo("Rename Burgers Premium");
+
+        patch(nameUri, named("RENAME burgers premium"))
+                .expectStatus().isOk()
+                .expectBody().jsonPath("$.name").isEqualTo("RENAME burgers premium");
+    }
+
+    @Test
+    void shouldRejectRenamingFranchiseToTheNameOfAnotherFranchise() {
+        createFranchise("Taken Burgers");
+        String franchiseId = createFranchise("Free Burgers");
+
+        patch(FRANCHISES + "/" + franchiseId + "/name", named(" taken BURGERS "))
+                .expectStatus().isEqualTo(409)
+                .expectBody().jsonPath("$.code").isEqualTo("FRANCHISE_ALREADY_EXISTS");
+    }
+
+    @Test
+    void shouldFreeTheOldFranchiseNameAfterRenaming() {
+        String franchiseId = createFranchise("Old Name Burgers");
+
+        patch(FRANCHISES + "/" + franchiseId + "/name", named("New Name Burgers")).expectStatus().isOk();
+
+        post(FRANCHISES, named("Old Name Burgers")).expectStatus().isCreated();
+        post(FRANCHISES, named("new name burgers")).expectStatus().isEqualTo(409);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenRenamingMissingFranchise() {
+        patch(FRANCHISES + "/" + new ObjectId().toHexString() + "/name", named("Ghost Burgers"))
+                .expectStatus().isNotFound()
+                .expectBody().jsonPath("$.code").isEqualTo("FRANCHISE_NOT_FOUND");
+    }
+
+    @Test
     void shouldAddStoreToExistingFranchise() {
         String franchiseId = createFranchise("Store Burgers");
 
@@ -396,6 +436,8 @@ class ApiIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.paths['/api/v1/franchises'].post.operationId").isEqualTo("createFranchise")
+                .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/name'].patch.operationId")
+                .isEqualTo("updateFranchiseName")
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores'].post.operationId").isEqualTo("addStore")
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products'].post.operationId")
                 .isEqualTo("addProduct")

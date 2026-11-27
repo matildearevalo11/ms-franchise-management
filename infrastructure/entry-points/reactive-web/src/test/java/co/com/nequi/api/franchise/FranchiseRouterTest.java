@@ -6,6 +6,7 @@ import co.com.nequi.model.exception.BusinessException;
 import co.com.nequi.model.franchise.Franchise;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
@@ -33,6 +34,100 @@ class FranchiseRouterTest extends RouterTestSupport {
                 .expectBody()
                 .jsonPath("$.id").isEqualTo(FRANCHISE_ID)
                 .jsonPath("$.name").isEqualTo("Burger Town");
+    }
+
+    @Test
+    void shouldRenameFranchise() {
+        when(franchiseUseCase.updateFranchiseName(FRANCHISE_ID, "Burger Town Premium"))
+                .thenReturn(Mono.just(Franchise.builder().id(FRANCHISE_ID).name("Burger Town Premium").build()));
+
+        rename(FRANCHISE_ID, Map.of("name", "Burger Town Premium"))
+                .expectStatus().isOk()
+                .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(FRANCHISE_ID)
+                .jsonPath("$.name").isEqualTo("Burger Town Premium");
+    }
+
+    @Test
+    void shouldRejectInvalidFranchiseIdOnRename() {
+        rename("not-an-object-id", Map.of("name", "Burger Town Premium"))
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].field").isEqualTo("franchiseId")
+                .jsonPath("$.errors[0].message").isEqualTo("Franchise id must be a valid ObjectId");
+
+        verifyNoInteractions(franchiseUseCase);
+    }
+
+    @Test
+    void shouldRejectBlankNameOnRename() {
+        rename(FRANCHISE_ID, Map.of("name", "  "))
+                .expectStatus().isBadRequest()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("INVALID_REQUEST")
+                .jsonPath("$.errors[0].field").isEqualTo("name")
+                .jsonPath("$.errors[0].message").isEqualTo("Franchise name is required");
+
+        verifyNoInteractions(franchiseUseCase);
+    }
+
+    @Test
+    void shouldRejectMissingNameOnRename() {
+        rename(FRANCHISE_ID, Map.of())
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].message").isEqualTo("Franchise name is required");
+
+        verifyNoInteractions(franchiseUseCase);
+    }
+
+    @Test
+    void shouldRejectNameLongerThanMaxLengthOnRename() {
+        rename(FRANCHISE_ID, Map.of("name", "a".repeat(101)))
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].message").isEqualTo("Franchise name must have at most 100 characters");
+
+        verifyNoInteractions(franchiseUseCase);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenRenamingMissingFranchise() {
+        when(franchiseUseCase.updateFranchiseName(FRANCHISE_ID, "Burger Town Premium"))
+                .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.FRANCHISE_NOT_FOUND)));
+
+        rename(FRANCHISE_ID, Map.of("name", "Burger Town Premium"))
+                .expectStatus().isNotFound()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("FRANCHISE_NOT_FOUND")
+                .jsonPath("$.instance").isEqualTo(FRANCHISES_URI + "/" + FRANCHISE_ID + "/name");
+    }
+
+    @Test
+    void shouldReturnConflictWhenRenamingToANameOfAnotherFranchise() {
+        when(franchiseUseCase.updateFranchiseName(FRANCHISE_ID, "Pizza Land"))
+                .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.FRANCHISE_ALREADY_EXISTS)));
+
+        rename(FRANCHISE_ID, Map.of("name", "Pizza Land"))
+                .expectStatus().isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("FRANCHISE_ALREADY_EXISTS");
+    }
+
+    @Test
+    void shouldRejectUnsupportedMediaTypeOnRename() {
+        webTestClient.patch().uri(FRANCHISES_URI + "/{franchiseId}/name", FRANCHISE_ID)
+                .contentType(MediaType.TEXT_PLAIN)
+                .bodyValue("Burger Town Premium")
+                .exchange()
+                .expectStatus().isEqualTo(415)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("UNSUPPORTED_MEDIA_TYPE");
+
+        verifyNoInteractions(franchiseUseCase);
     }
 
     @Test
@@ -169,5 +264,12 @@ class FranchiseRouterTest extends RouterTestSupport {
                 .expectBody()
                 .jsonPath("$.code").isEqualTo("INTERNAL_ERROR")
                 .jsonPath("$.detail").isEqualTo("An unexpected error occurred");
+    }
+
+    private WebTestClient.ResponseSpec rename(String franchiseId, Map<String, Object> body) {
+        return webTestClient.patch().uri(FRANCHISES_URI + "/{franchiseId}/name", franchiseId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .exchange();
     }
 }

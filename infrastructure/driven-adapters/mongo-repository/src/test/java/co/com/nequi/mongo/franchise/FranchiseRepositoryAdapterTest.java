@@ -64,6 +64,36 @@ class FranchiseRepositoryAdapterTest {
     }
 
     @Test
+    void shouldUpdateFranchiseWithNormalizedNameKey() {
+        when(repository.save(any(FranchiseDocument.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(adapter.update(FRANCHISE))
+                .expectNext(FRANCHISE)
+                .verifyComplete();
+
+        verify(repository).save(DOCUMENT);
+    }
+
+    @Test
+    void shouldTranslateDuplicateKeyWhileUpdatingIntoBusinessError() {
+        when(repository.save(any(FranchiseDocument.class))).thenReturn(Mono.error(new DuplicateKeyException("E11000")));
+
+        StepVerifier.create(adapter.update(FRANCHISE))
+                .expectErrorMatches(error -> error instanceof BusinessException business
+                        && business.getErrorCode() == BusinessErrorCode.FRANCHISE_ALREADY_EXISTS)
+                .verify();
+    }
+
+    @Test
+    void shouldCheckNameOfOtherFranchisesIgnoringCase() {
+        when(repository.existsByNameKeyAndIdNot("burger town", "f1")).thenReturn(Mono.just(false));
+
+        StepVerifier.create(adapter.existsByNameAndIdNot("Burger TOWN", "f1"))
+                .expectNext(false)
+                .verifyComplete();
+    }
+
+    @Test
     void shouldCheckNameIgnoringCase() {
         when(repository.existsByNameKey("burger town")).thenReturn(Mono.just(true));
 
