@@ -3,16 +3,21 @@ package co.com.nequi.mongo.product;
 import co.com.nequi.model.exception.BusinessErrorCode;
 import co.com.nequi.model.exception.BusinessException;
 import co.com.nequi.model.product.Product;
+import co.com.nequi.mongo.resilience.MongoResilienceFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.reactivecommons.utils.ObjectMapperImp;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DuplicateKeyException;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -31,7 +36,7 @@ class ProductRepositoryAdapterTest {
 
     @BeforeEach
     void setUp() {
-        adapter = new ProductRepositoryAdapter(repository, new ObjectMapperImp());
+        adapter = new ProductRepositoryAdapter(repository, new ObjectMapperImp(), MongoResilienceFixture.mongoResilience());
     }
 
     @Test
@@ -64,6 +69,25 @@ class ProductRepositoryAdapterTest {
                 .verifyComplete();
 
         verify(repository).save(DOCUMENT);
+    }
+
+    @Test
+    void shouldTranslateDuplicateKeyWhileUpdatingIntoBusinessError() {
+        when(repository.save(any(ProductDocument.class))).thenReturn(Mono.error(new DuplicateKeyException("E11000")));
+
+        StepVerifier.create(adapter.update(PRODUCT))
+                .expectErrorMatches(error -> error instanceof BusinessException business
+                        && business.getErrorCode() == BusinessErrorCode.PRODUCT_ALREADY_EXISTS)
+                .verify();
+    }
+
+    @Test
+    void shouldCheckNameOfOtherProductsOfTheStoreIgnoringCase() {
+        when(repository.existsByNameKeyAndStoreIdAndIdNot("double burger", "s1", "p1")).thenReturn(Mono.just(false));
+
+        StepVerifier.create(adapter.existsByNameAndStoreIdAndIdNot("Double BURGER", "s1", "p1"))
+                .expectNext(false)
+                .verifyComplete();
     }
 
     @Test
@@ -109,6 +133,20 @@ class ProductRepositoryAdapterTest {
                 .verifyComplete();
 
         verify(repository).deleteById("p1");
+    }
+
+    @Test
+    void shouldRetryDeletesWhenTheDatabaseFailsTransiently() {
+        AtomicInteger attempts = new AtomicInteger();
+        when(repository.deleteById("p1")).thenReturn(Mono.fromSupplier(attempts::incrementAndGet)
+                .filter(attempt -> attempt > 1)
+                .switchIfEmpty(Mono.error(() -> new DataAccessResourceFailureException("connection reset")))
+                .then());
+
+        StepVerifier.create(adapter.deleteById("p1"))
+                .verifyComplete();
+
+        assertThat(attempts).hasValue(2);
     }
 
     @Test

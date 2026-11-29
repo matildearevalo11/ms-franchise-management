@@ -412,6 +412,101 @@ class ProductRouterTest extends RouterTestSupport {
                 .jsonPath("$.instance").isEqualTo("/api/v1/franchises/" + FRANCHISE_ID + "/stores/top-stock-products");
     }
 
+    @Test
+    void shouldRenameProduct() {
+        when(productUseCase.updateProductName(FRANCHISE_ID, STORE_ID, PRODUCT_ID, "Double Cheeseburger"))
+                .thenReturn(Mono.just(PRODUCT.toBuilder().name("Double Cheeseburger").build()));
+
+        renameProduct(PRODUCT_ID, Map.of("name", "Double Cheeseburger"))
+                .expectStatus().isOk()
+                .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(PRODUCT_ID)
+                .jsonPath("$.name").isEqualTo("Double Cheeseburger")
+                .jsonPath("$.stock").isEqualTo(50)
+                .jsonPath("$.storeId").isEqualTo(STORE_ID);
+    }
+
+    @Test
+    void shouldRejectInvalidProductIdOnRename() {
+        renameProduct("123", Map.of("name", "Double Cheeseburger"))
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].field").isEqualTo("productId")
+                .jsonPath("$.errors[0].message").isEqualTo("Product id must be a valid ObjectId");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldRejectBlankNameOnRename() {
+        renameProduct(PRODUCT_ID, Map.of("name", " "))
+                .expectStatus().isBadRequest()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("INVALID_REQUEST")
+                .jsonPath("$.errors.length()").isEqualTo(1)
+                .jsonPath("$.errors[0].field").isEqualTo("name")
+                .jsonPath("$.errors[0].message").isEqualTo("Product name is required");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldRejectNameLongerThanMaxLengthOnRename() {
+        renameProduct(PRODUCT_ID, Map.of("name", "a".repeat(101)))
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].message").isEqualTo("Product name must have at most 100 characters");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenRenamingProductThatIsNotInTheStore() {
+        when(productUseCase.updateProductName(FRANCHISE_ID, STORE_ID, PRODUCT_ID, "Double Cheeseburger"))
+                .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.PRODUCT_NOT_FOUND)));
+
+        renameProduct(PRODUCT_ID, Map.of("name", "Double Cheeseburger"))
+                .expectStatus().isNotFound()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("PRODUCT_NOT_FOUND")
+                .jsonPath("$.instance").isEqualTo(
+                        "/api/v1/franchises/" + FRANCHISE_ID + "/stores/" + STORE_ID + "/products/" + PRODUCT_ID + "/name");
+    }
+
+    @Test
+    void shouldReturnConflictWhenRenamingToTheNameOfAnotherProduct() {
+        when(productUseCase.updateProductName(FRANCHISE_ID, STORE_ID, PRODUCT_ID, "Fries"))
+                .thenReturn(Mono.error(new BusinessException(BusinessErrorCode.PRODUCT_ALREADY_EXISTS)));
+
+        renameProduct(PRODUCT_ID, Map.of("name", "Fries"))
+                .expectStatus().isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("PRODUCT_ALREADY_EXISTS");
+    }
+
+    @Test
+    void shouldRejectUnsupportedMediaTypeOnRename() {
+        webTestClient.patch().uri(PRODUCTS_URI + "/{productId}/name", FRANCHISE_ID, STORE_ID, PRODUCT_ID)
+                .contentType(MediaType.TEXT_PLAIN)
+                .bodyValue("Double Cheeseburger")
+                .exchange()
+                .expectStatus().isEqualTo(415)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("UNSUPPORTED_MEDIA_TYPE");
+
+        verifyNoInteractions(productUseCase);
+    }
+
+    private WebTestClient.ResponseSpec renameProduct(String productId, Map<String, Object> body) {
+        return webTestClient.patch().uri(PRODUCTS_URI + "/{productId}/name", FRANCHISE_ID, STORE_ID, productId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .exchange();
+    }
+
     private WebTestClient.ResponseSpec getTopStockProducts(String franchiseId) {
         return webTestClient.get().uri("/api/v1/franchises/{franchiseId}/stores/top-stock-products", franchiseId)
                 .exchange();

@@ -3,6 +3,8 @@ package co.com.nequi.api.error;
 import co.com.nequi.api.validation.RequestValidationException;
 import co.com.nequi.model.exception.BusinessErrorCode;
 import co.com.nequi.model.exception.BusinessException;
+import co.com.nequi.model.exception.TechnicalErrorCode;
+import co.com.nequi.model.exception.TechnicalException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -36,6 +38,9 @@ public class ApiErrorHandler {
                 .ofType(BusinessException.class)
                 .map(business -> fromBusiness(business, instance))
                 .switchIfEmpty(Mono.just(error)
+                        .ofType(TechnicalException.class)
+                        .map(technical -> fromTechnical(technical, instance)))
+                .switchIfEmpty(Mono.just(error)
                         .ofType(RequestValidationException.class)
                         .map(validation -> invalidRequest(validation.getInvalidFields(), instance)))
                 .switchIfEmpty(Mono.just(error)
@@ -57,8 +62,21 @@ public class ApiErrorHandler {
         };
     }
 
+    private static HttpStatus statusOf(TechnicalErrorCode code) {
+        return switch (code) {
+            case SERVICE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+            case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
+        };
+    }
+
     private ProblemDetail fromBusiness(BusinessException exception, URI instance) {
         BusinessErrorCode code = exception.getErrorCode();
+        return problem(statusOf(code), code.name(), code.getMessage(), instance);
+    }
+
+    private ProblemDetail fromTechnical(TechnicalException exception, URI instance) {
+        TechnicalErrorCode code = exception.getErrorCode();
+        log.error("Technical error {} on {}", code, instance, exception);
         return problem(statusOf(code), code.name(), code.getMessage(), instance);
     }
 

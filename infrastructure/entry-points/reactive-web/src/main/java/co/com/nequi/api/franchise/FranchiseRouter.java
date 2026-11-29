@@ -22,6 +22,7 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 import static co.com.nequi.api.ApiPaths.FRANCHISES;
 import static co.com.nequi.api.ApiPaths.FRANCHISE_ID;
 import static co.com.nequi.api.ApiPaths.FRANCHISE_NAME;
+import static co.com.nequi.api.franchise.FranchiseApiExamples.FRANCHISE_ID_EXAMPLE;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 import static org.springframework.web.reactive.function.server.RequestPredicates.PATCH;
@@ -68,7 +69,7 @@ public class FranchiseRouter {
                             tags = "Franchises",
                             parameters = @Parameter(in = ParameterIn.PATH, name = FRANCHISE_ID, required = true,
                                     description = "Franchise identifier (ObjectId)",
-                                    example = FranchiseApiExamples.FRANCHISE_ID_EXAMPLE),
+                                    example = FRANCHISE_ID_EXAMPLE),
                             requestBody = @RequestBody(required = true, content = @Content(mediaType = APPLICATION_JSON_VALUE,
                                     schema = @Schema(implementation = FranchiseRequest.class),
                                     examples = @ExampleObject(name = "renameFranchise",

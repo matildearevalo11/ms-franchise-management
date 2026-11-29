@@ -18,4 +18,6 @@ public interface ProductRepository {
     Mono<Boolean> existsByIdAndStoreId(String id, String storeId);
 
     Mono<Boolean> existsByNameAndStoreId(String name, String storeId);
+
+    Mono<Boolean> existsByNameAndStoreIdAndIdNot(String name, String storeId, String id);
 }

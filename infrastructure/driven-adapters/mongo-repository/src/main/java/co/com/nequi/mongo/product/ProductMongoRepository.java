@@ -12,4 +12,6 @@ public interface ProductMongoRepository extends ReactiveMongoRepository<ProductD
     Mono<Boolean> existsByIdAndStoreId(String id, String storeId);
 
     Mono<Boolean> existsByNameKeyAndStoreId(String nameKey, String storeId);
+
+    Mono<Boolean> existsByNameKeyAndStoreIdAndIdNot(String nameKey, String storeId, String id);
 }

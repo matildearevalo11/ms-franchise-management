@@ -396,6 +396,60 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void shouldRenameProductKeepingItsStockAndAllowSendingTheSameNameAgain() {
+        String franchiseId = createFranchise("Rename Product Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+        String nameUri = productsOf(franchiseId, storeId) + "/" + createProduct(franchiseId, storeId, "Double Burger") + "/name";
+
+        patch(nameUri, named("  Double Cheeseburger  "))
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.name").isEqualTo("Double Cheeseburger")
+                .jsonPath("$.stock").isEqualTo(10)
+                .jsonPath("$.storeId").isEqualTo(storeId);
+
+        patch(nameUri, named("DOUBLE cheeseburger"))
+                .expectStatus().isOk()
+                .expectBody().jsonPath("$.name").isEqualTo("DOUBLE cheeseburger");
+    }
+
+    @Test
+    void shouldRejectRenamingProductToTheNameOfAnotherProductOfTheSameStore() {
+        String franchiseId = createFranchise("Taken Product Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+        createProduct(franchiseId, storeId, "Fries");
+        String productId = createProduct(franchiseId, storeId, "Soda");
+
+        patch(productsOf(franchiseId, storeId) + "/" + productId + "/name", named(" FRIES "))
+                .expectStatus().isEqualTo(409)
+                .expectBody().jsonPath("$.code").isEqualTo("PRODUCT_ALREADY_EXISTS");
+    }
+
+    @Test
+    void shouldFreeTheOldProductNameAfterRenaming() {
+        String franchiseId = createFranchise("Old Product Burgers");
+        String storeId = createStore(franchiseId, "Downtown");
+        String productId = createProduct(franchiseId, storeId, "Fries");
+
+        patch(productsOf(franchiseId, storeId) + "/" + productId + "/name", named("Curly Fries")).expectStatus().isOk();
+
+        post(productsOf(franchiseId, storeId), product("Fries", 1)).expectStatus().isCreated();
+        post(productsOf(franchiseId, storeId), product("curly fries", 1)).expectStatus().isEqualTo(409);
+    }
+
+    @Test
+    void shouldNotRenameProductThroughAnotherStore() {
+        String franchiseId = createFranchise("Cross Rename Burgers");
+        String ownerStoreId = createStore(franchiseId, "Owner");
+        String otherStoreId = createStore(franchiseId, "Other");
+        String productId = createProduct(franchiseId, ownerStoreId, "Fries");
+
+        patch(productsOf(franchiseId, otherStoreId) + "/" + productId + "/name", named("Stolen Fries"))
+                .expectStatus().isNotFound()
+                .expectBody().jsonPath("$.code").isEqualTo("PRODUCT_NOT_FOUND");
+    }
+
+    @Test
     void shouldReturnTheTopStockProductOfEachStoreSortedByStoreName() {
         String franchiseId = createFranchise("Top Stock Burgers");
         String uptownId = createStore(franchiseId, "uptown");
@@ -493,12 +547,50 @@ class ApiIntegrationTest {
                 .isEqualTo("deleteProduct")
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}/stock'].patch.operationId")
                 .isEqualTo("updateProductStock")
+                .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}/name'].patch.operationId")
+                .isEqualTo("updateProductName")
                 .jsonPath("$.paths['/api/v1/franchises/{franchiseId}/stores/top-stock-products'].get.operationId")
                 .isEqualTo("getTopStockProducts");
 
         webTestClient.get().uri("/actuator/health")
                 .exchange()
                 .expectStatus().isOk();
+    }
+
+    @Test
+    void shouldDocumentEveryEndpointWithRequestAndResponseExamples() {
+        String franchise = "$.paths['/api/v1/franchises']";
+        String franchiseName = "$.paths['/api/v1/franchises/{franchiseId}/name']";
+        String stores = "$.paths['/api/v1/franchises/{franchiseId}/stores']";
+        String storeName = "$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/name']";
+        String products = "$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products']";
+        String product = "$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}']";
+        String productStock = "$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}/stock']";
+        String productName = "$.paths['/api/v1/franchises/{franchiseId}/stores/{storeId}/products/{productId}/name']";
+        String topStockProducts = "$.paths['/api/v1/franchises/{franchiseId}/stores/top-stock-products']";
+
+        webTestClient.get().uri("/v3/api-docs")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath(franchise + ".post.requestBody.content['application/json'].examples.createFranchise.value").exists()
+                .jsonPath(franchise + ".post.responses['201'].content['application/json'].examples.created.value").exists()
+                .jsonPath(franchiseName + ".patch.requestBody.content['application/json'].examples.renameFranchise.value").exists()
+                .jsonPath(franchiseName + ".patch.responses['200'].content['application/json'].examples.renamed.value").exists()
+                .jsonPath(stores + ".post.requestBody.content['application/json'].examples.addStore.value").exists()
+                .jsonPath(stores + ".post.responses['201'].content['application/json'].examples.created.value").exists()
+                .jsonPath(storeName + ".patch.requestBody.content['application/json'].examples.renameStore.value").exists()
+                .jsonPath(storeName + ".patch.responses['200'].content['application/json'].examples.renamed.value").exists()
+                .jsonPath(products + ".post.requestBody.content['application/json'].examples.addProduct.value").exists()
+                .jsonPath(products + ".post.responses['201'].content['application/json'].examples.created.value").exists()
+                .jsonPath(product + ".delete.responses['404'].content['application/problem+json'].examples.productNotFound.value")
+                .exists()
+                .jsonPath(productStock + ".patch.requestBody.content['application/json'].examples.updateStock.value").exists()
+                .jsonPath(productStock + ".patch.responses['200'].content['application/json'].examples.stockUpdated.value").exists()
+                .jsonPath(productName + ".patch.requestBody.content['application/json'].examples.renameProduct.value").exists()
+                .jsonPath(productName + ".patch.responses['200'].content['application/json'].examples.renamed.value").exists()
+                .jsonPath(topStockProducts + ".get.responses['200'].content['application/json'].examples.topStockProducts.value")
+                .exists();
     }
 
     private WebTestClient.ResponseSpec post(String uri, Map<String, Object> body) {

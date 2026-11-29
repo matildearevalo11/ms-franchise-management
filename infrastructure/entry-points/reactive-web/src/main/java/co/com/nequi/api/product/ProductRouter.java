@@ -1,5 +1,6 @@
 package co.com.nequi.api.product;
 
+import co.com.nequi.api.dto.ProductNameRequest;
 import co.com.nequi.api.dto.ProductRequest;
 import co.com.nequi.api.dto.ProductResponse;
 import co.com.nequi.api.dto.StockRequest;
@@ -26,6 +27,7 @@ import static co.com.nequi.api.ApiPaths.FRANCHISE_ID;
 import static co.com.nequi.api.ApiPaths.PRODUCT;
 import static co.com.nequi.api.ApiPaths.PRODUCTS;
 import static co.com.nequi.api.ApiPaths.PRODUCT_ID;
+import static co.com.nequi.api.ApiPaths.PRODUCT_NAME;
 import static co.com.nequi.api.ApiPaths.PRODUCT_STOCK;
 import static co.com.nequi.api.ApiPaths.STORE_ID;
 import static co.com.nequi.api.ApiPaths.TOP_STOCK_PRODUCTS;
@@ -147,6 +149,49 @@ public class ProductRouter {
                                                     examples = @ExampleObject(name = "unsupportedMediaType",
                                                             value = ProductApiExamples.STOCK_UNSUPPORTED_MEDIA_TYPE)))
                             })),
+            @RouterOperation(path = PRODUCT_NAME, method = RequestMethod.PATCH,
+                    beanClass = ProductHandler.class, beanMethod = "updateProductName",
+                    operation = @Operation(operationId = "updateProductName", summary = "Rename a product of a store",
+                            tags = "Products",
+                            parameters = {
+                                    @Parameter(in = ParameterIn.PATH, name = FRANCHISE_ID, required = true,
+                                            description = "Franchise identifier (ObjectId)", example = FRANCHISE_ID_EXAMPLE),
+                                    @Parameter(in = ParameterIn.PATH, name = STORE_ID, required = true,
+                                            description = "Store identifier (ObjectId)", example = STORE_ID_EXAMPLE),
+                                    @Parameter(in = ParameterIn.PATH, name = PRODUCT_ID, required = true,
+                                            description = "Product identifier (ObjectId)", example = PRODUCT_ID_EXAMPLE)
+                            },
+                            requestBody = @RequestBody(required = true, content = @Content(mediaType = APPLICATION_JSON_VALUE,
+                                    schema = @Schema(implementation = ProductNameRequest.class),
+                                    examples = @ExampleObject(name = "renameProduct", value = ProductApiExamples.RENAME_REQUEST))),
+                            responses = {
+                                    @ApiResponse(responseCode = "200", description = "Product renamed",
+                                            content = @Content(mediaType = APPLICATION_JSON_VALUE,
+                                                    schema = @Schema(implementation = ProductResponse.class),
+                                                    examples = @ExampleObject(name = "renamed",
+                                                            value = ProductApiExamples.RENAMED))),
+                                    @ApiResponse(responseCode = "400", description = "Invalid identifiers or request body",
+                                            content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
+                                                    schema = @Schema(implementation = ProblemDetail.class),
+                                                    examples = @ExampleObject(name = "invalidRename",
+                                                            value = ProductApiExamples.INVALID_RENAME))),
+                                    @ApiResponse(responseCode = "404",
+                                            description = "Franchise not found, store not found in the franchise, or product not found in the store",
+                                            content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
+                                                    schema = @Schema(implementation = ProblemDetail.class),
+                                                    examples = @ExampleObject(name = "productNotFound",
+                                                            value = ProductApiExamples.RENAME_PRODUCT_NOT_FOUND))),
+                                    @ApiResponse(responseCode = "409", description = "Another product of the store already has that name",
+                                            content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
+                                                    schema = @Schema(implementation = ProblemDetail.class),
+                                                    examples = @ExampleObject(name = "nameTaken",
+                                                            value = ProductApiExamples.NAME_TAKEN))),
+                                    @ApiResponse(responseCode = "415", description = "Content-Type is not application/json",
+                                            content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
+                                                    schema = @Schema(implementation = ProblemDetail.class),
+                                                    examples = @ExampleObject(name = "unsupportedMediaType",
+                                                            value = ProductApiExamples.RENAME_UNSUPPORTED_MEDIA_TYPE)))
+                            })),
             @RouterOperation(path = TOP_STOCK_PRODUCTS, method = RequestMethod.GET,
                     beanClass = ProductHandler.class, beanMethod = "getTopStockProducts",
                     operation = @Operation(operationId = "getTopStockProducts",
@@ -177,6 +222,7 @@ public class ProductRouter {
         return route(POST(PRODUCTS), productHandler::addProduct)
                 .andRoute(DELETE(PRODUCT), productHandler::deleteProduct)
                 .andRoute(PATCH(PRODUCT_STOCK), productHandler::updateProductStock)
+                .andRoute(PATCH(PRODUCT_NAME), productHandler::updateProductName)
                 .andRoute(GET(TOP_STOCK_PRODUCTS), productHandler::getTopStockProducts);
     }
 }

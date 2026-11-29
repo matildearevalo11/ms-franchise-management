@@ -2,17 +2,24 @@ package co.com.nequi.mongo.franchise;
 
 import co.com.nequi.model.exception.BusinessErrorCode;
 import co.com.nequi.model.exception.BusinessException;
+import co.com.nequi.model.exception.TechnicalErrorCode;
+import co.com.nequi.model.exception.TechnicalException;
 import co.com.nequi.model.franchise.Franchise;
+import co.com.nequi.mongo.resilience.MongoResilienceFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.reactivecommons.utils.ObjectMapperImp;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DuplicateKeyException;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -30,7 +37,7 @@ class FranchiseRepositoryAdapterTest {
 
     @BeforeEach
     void setUp() {
-        adapter = new FranchiseRepositoryAdapter(repository, new ObjectMapperImp());
+        adapter = new FranchiseRepositoryAdapter(repository, new ObjectMapperImp(), MongoResilienceFixture.mongoResilience());
     }
 
     @Test
@@ -91,6 +98,37 @@ class FranchiseRepositoryAdapterTest {
         StepVerifier.create(adapter.existsByNameAndIdNot("Burger TOWN", "f1"))
                 .expectNext(false)
                 .verifyComplete();
+    }
+
+    @Test
+    void shouldRetryReadsWhenTheDatabaseFailsTransiently() {
+        AtomicInteger attempts = new AtomicInteger();
+        when(repository.existsById("f1")).thenReturn(Mono.fromSupplier(attempts::incrementAndGet)
+                .filter(attempt -> attempt > 1)
+                .map(attempt -> true)
+                .switchIfEmpty(Mono.error(() -> new DataAccessResourceFailureException("connection reset"))));
+
+        StepVerifier.create(adapter.existsById("f1"))
+                .expectNext(true)
+                .verifyComplete();
+
+        assertThat(attempts).hasValue(2);
+    }
+
+    @Test
+    void shouldNotRetryInsertsAndReportTheServiceAsUnavailable() {
+        AtomicInteger attempts = new AtomicInteger();
+        when(repository.insert(any(FranchiseDocument.class))).thenReturn(Mono.defer(() -> {
+            attempts.incrementAndGet();
+            return Mono.error(new DataAccessResourceFailureException("connection refused"));
+        }));
+
+        StepVerifier.create(adapter.create(FRANCHISE))
+                .expectErrorMatches(error -> error instanceof TechnicalException technical
+                        && technical.getErrorCode() == TechnicalErrorCode.SERVICE_UNAVAILABLE)
+                .verify();
+
+        assertThat(attempts).hasValue(1);
     }
 
     @Test

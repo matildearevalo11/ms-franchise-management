@@ -4,6 +4,7 @@ import co.com.nequi.model.franchise.Franchise;
 import co.com.nequi.mongo.franchise.FranchiseDocument;
 import co.com.nequi.mongo.franchise.FranchiseMongoRepository;
 import co.com.nequi.mongo.franchise.FranchiseRepositoryAdapter;
+import co.com.nequi.mongo.resilience.MongoResilienceFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,7 +32,7 @@ class AdapterOperationsTest {
 
     @BeforeEach
     void setUp() {
-        adapter = new FranchiseRepositoryAdapter(repository, new ObjectMapperImp());
+        adapter = new FranchiseRepositoryAdapter(repository, new ObjectMapperImp(), MongoResilienceFixture.mongoResilience());
     }
 
     @Test

@@ -48,10 +48,18 @@ public class ProductUseCase {
     }
 
     public Mono<Product> updateProductStock(String franchiseId, String storeId, String productId, Integer stock) {
-        return requireStoreOfFranchise(franchiseId, storeId)
-                .then(Mono.defer(() -> productRepository.findByIdAndStoreId(productId, storeId)))
-                .switchIfEmpty(Mono.error(() -> new BusinessException(PRODUCT_NOT_FOUND)))
+        return findProductOfStore(franchiseId, storeId, productId)
                 .map(product -> product.toBuilder().stock(stock).build())
+                .flatMap(productRepository::update);
+    }
+
+    public Mono<Product> updateProductName(String franchiseId, String storeId, String productId, String name) {
+        return Mono.just(name)
+                .map(String::trim)
+                .flatMap(trimmedName -> findProductOfStore(franchiseId, storeId, productId)
+                        .flatMap(product -> forbid(() -> productRepository.existsByNameAndStoreIdAndIdNot(
+                                        trimmedName, storeId, productId), PRODUCT_ALREADY_EXISTS)
+                                .thenReturn(product.toBuilder().name(trimmedName).build())))
                 .flatMap(productRepository::update);
     }
 
@@ -68,6 +76,12 @@ public class ProductUseCase {
                         .storeName(store.getName())
                         .product(product)
                         .build());
+    }
+
+    private Mono<Product> findProductOfStore(String franchiseId, String storeId, String productId) {
+        return requireStoreOfFranchise(franchiseId, storeId)
+                .then(Mono.defer(() -> productRepository.findByIdAndStoreId(productId, storeId)))
+                .switchIfEmpty(Mono.error(() -> new BusinessException(PRODUCT_NOT_FOUND)));
     }
 
     private Mono<Void> requireStoreOfFranchise(String franchiseId, String storeId) {
