@@ -33,7 +33,7 @@ variable "container_name" {
 }
 
 variable "container_image" {
-  description = "Full image URI, e.g. <account>.dkr.ecr.us-east-1.amazonaws.com/ms-franchise-management:1.0.0"
+  description = "Full image URI, e.g. <account>.dkr.ecr.us-east-2.amazonaws.com/ms-franchise-management:1.0.0"
   type        = string
 }
 

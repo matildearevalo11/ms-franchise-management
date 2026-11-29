@@ -26,7 +26,7 @@ resource "mongodbatlas_advanced_cluster" "this" {
     }]
   }]
 
-  backup_enabled = !local.is_shared_tier
+  backup_enabled = local.is_shared_tier ? null : true
 }
 
 resource "random_password" "db_user" {

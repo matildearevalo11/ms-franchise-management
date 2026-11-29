@@ -9,7 +9,7 @@ variable "atlas_org_id" {
 }
 
 variable "atlas_region" {
-  description = "Atlas region name, e.g. US_EAST_1 (same AWS region as the ECS service)"
+  description = "Atlas region name, e.g. US_EAST_1 (the closest region to the ECS service that offers the chosen tier)"
   type        = string
   default     = "US_EAST_1"
 }
