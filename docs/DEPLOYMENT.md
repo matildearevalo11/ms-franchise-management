@@ -60,7 +60,7 @@ $env:TF_STATE_BUCKET = terraform -chdir=infra/bootstrap output -raw state_bucket
 
 ```powershell
 $env:ENVIRONMENT = "dev"
-terraform -chdir=infra/environments/$env:ENVIRONMENT init -backend-config="bucket=$env:TF_STATE_BUCKET"
+terraform "-chdir=infra/environments/$env:ENVIRONMENT" init -backend-config="bucket=$env:TF_STATE_BUCKET"
 ```
 
 ## 4. Create the image repository and push the image
@@ -69,19 +69,23 @@ The ECS service needs the image to exist before it starts, so the repository is 
 
 ```powershell
 $env:IMAGE_TAG = git rev-parse --short HEAD
-terraform -chdir=infra/environments/$env:ENVIRONMENT apply -target="module.stack.module.ecr" -var "image_tag=$env:IMAGE_TAG"
-$env:REPOSITORY = terraform -chdir=infra/environments/$env:ENVIRONMENT output -raw ecr_repository_url
-aws ecr get-login-password | docker login --username AWS --password-stdin $env:REPOSITORY.Split("/")[0]
+terraform "-chdir=infra/environments/$env:ENVIRONMENT" apply -target="module.stack.module.ecr" -var "image_tag=$env:IMAGE_TAG"
+$env:REPOSITORY = terraform "-chdir=infra/environments/$env:ENVIRONMENT" output -raw ecr_repository_url
+$env:REGISTRY = ($env:REPOSITORY -split "/")[0]
+cmd /c "aws ecr get-login-password | docker login --username AWS --password-stdin $env:REGISTRY"
 docker build -f deployment/Dockerfile -t "$($env:REPOSITORY):$($env:IMAGE_TAG)" .
 docker push "$($env:REPOSITORY):$($env:IMAGE_TAG)"
 ```
 
 Tags are immutable: every deployment uses a new tag (the commit SHA).
 
+The login pipe runs inside `cmd` because Windows PowerShell 5.1 re-encodes text piped into native programs and
+ECR rejects the altered password with `400 Bad Request`. In Bash the pipe works directly.
+
 ## 5. Create everything else
 
 ```powershell
-terraform -chdir=infra/environments/$env:ENVIRONMENT apply -var "image_tag=$env:IMAGE_TAG"
+terraform "-chdir=infra/environments/$env:ENVIRONMENT" apply -var "image_tag=$env:IMAGE_TAG"
 ```
 
 This creates the network, the Atlas cluster and its user, the secret value, the IAM roles, the load balancer and
@@ -90,9 +94,9 @@ the ECS service. The Atlas cluster takes several minutes.
 ## 6. Verify
 
 ```powershell
-terraform -chdir=infra/environments/$env:ENVIRONMENT output api_url
-terraform -chdir=infra/environments/$env:ENVIRONMENT output swagger_url
-curl.exe "$(terraform -chdir=infra/environments/$env:ENVIRONMENT output -raw api_url)/actuator/health"
+terraform "-chdir=infra/environments/$env:ENVIRONMENT" output api_url
+terraform "-chdir=infra/environments/$env:ENVIRONMENT" output swagger_url
+curl.exe "$(terraform "-chdir=infra/environments/$env:ENVIRONMENT" output -raw api_url)/actuator/health"
 aws logs tail "/ecs/ms-franchise-management-$env:ENVIRONMENT" --follow
 ```
 
@@ -132,7 +136,7 @@ dedicated cluster with backups.
 ## 9. Tear down
 
 ```powershell
-terraform -chdir=infra/environments/$env:ENVIRONMENT destroy -var "image_tag=$env:IMAGE_TAG"
+terraform "-chdir=infra/environments/$env:ENVIRONMENT" destroy -var "image_tag=$env:IMAGE_TAG"
 ```
 
 The production repository is protected against deletion while it still contains images: delete them first
