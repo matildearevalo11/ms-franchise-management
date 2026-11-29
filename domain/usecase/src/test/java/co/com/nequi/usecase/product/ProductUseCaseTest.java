@@ -242,6 +242,68 @@ class ProductUseCaseTest {
     }
 
     @Test
+    void shouldRenameProductKeepingItsStock() {
+        givenStoreOfTheFranchise();
+        when(productRepository.findByIdAndStoreId(PRODUCT_ID, STORE_ID)).thenReturn(Mono.just(STORED_PRODUCT));
+        when(productRepository.existsByNameAndStoreIdAndIdNot("Double Cheeseburger", STORE_ID, PRODUCT_ID))
+                .thenReturn(Mono.just(false));
+        when(productRepository.update(any(Product.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(productUseCase.updateProductName(FRANCHISE_ID, STORE_ID, PRODUCT_ID, "  Double Cheeseburger  "))
+                .expectNext(STORED_PRODUCT.toBuilder().name("Double Cheeseburger").build())
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldNotRenameProductWhenFranchiseDoesNotExist() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(false));
+
+        StepVerifier.create(productUseCase.updateProductName(FRANCHISE_ID, STORE_ID, PRODUCT_ID, "Double Cheeseburger"))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.FRANCHISE_NOT_FOUND))
+                .verify();
+
+        verifyNoInteractions(storeRepository, productRepository);
+    }
+
+    @Test
+    void shouldNotRenameProductWhenStoreDoesNotBelongToTheFranchise() {
+        when(franchiseRepository.existsById(FRANCHISE_ID)).thenReturn(Mono.just(true));
+        when(storeRepository.existsByIdAndFranchiseId(STORE_ID, FRANCHISE_ID)).thenReturn(Mono.just(false));
+
+        StepVerifier.create(productUseCase.updateProductName(FRANCHISE_ID, STORE_ID, PRODUCT_ID, "Double Cheeseburger"))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.STORE_NOT_FOUND))
+                .verify();
+
+        verifyNoInteractions(productRepository);
+    }
+
+    @Test
+    void shouldNotRenameProductThatIsNotInTheStore() {
+        givenStoreOfTheFranchise();
+        when(productRepository.findByIdAndStoreId(PRODUCT_ID, STORE_ID)).thenReturn(Mono.empty());
+
+        StepVerifier.create(productUseCase.updateProductName(FRANCHISE_ID, STORE_ID, PRODUCT_ID, "Double Cheeseburger"))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.PRODUCT_NOT_FOUND))
+                .verify();
+
+        verify(productRepository, never()).existsByNameAndStoreIdAndIdNot(any(), any(), any());
+        verify(productRepository, never()).update(any());
+    }
+
+    @Test
+    void shouldNotRenameProductToTheNameOfAnotherProductOfTheStore() {
+        givenStoreOfTheFranchise();
+        when(productRepository.findByIdAndStoreId(PRODUCT_ID, STORE_ID)).thenReturn(Mono.just(STORED_PRODUCT));
+        when(productRepository.existsByNameAndStoreIdAndIdNot("Fries", STORE_ID, PRODUCT_ID)).thenReturn(Mono.just(true));
+
+        StepVerifier.create(productUseCase.updateProductName(FRANCHISE_ID, STORE_ID, PRODUCT_ID, "Fries"))
+                .expectErrorMatches(error -> isBusinessError(error, BusinessErrorCode.PRODUCT_ALREADY_EXISTS))
+                .verify();
+
+        verify(productRepository, never()).update(any());
+    }
+
+    @Test
     void shouldReturnTheTopStockProductOfEachStoreInTheOrderTheStoresCome() {
         Store downtown = Store.builder().id("s1").name("Downtown").franchiseId(FRANCHISE_ID).build();
         Store uptown = Store.builder().id("s2").name("Uptown").franchiseId(FRANCHISE_ID).build();

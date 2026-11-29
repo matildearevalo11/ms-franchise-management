@@ -146,6 +146,68 @@ final class ProductApiExamples {
             }
             """;
 
+    static final String RENAME_REQUEST = """
+            {
+              "name": "Double Cheeseburger"
+            }
+            """;
+
+    static final String RENAMED = """
+            {
+              "id": "6745f1c2e4b0a1b2c3d4e5f8",
+              "name": "Double Cheeseburger",
+              "stock": 120,
+              "storeId": "6745f1c2e4b0a1b2c3d4e5f7"
+            }
+            """;
+
+    static final String INVALID_RENAME = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Request validation failed",
+              "instance": "/api/v1/franchises/6745f1c2e4b0a1b2c3d4e5f6/stores/6745f1c2e4b0a1b2c3d4e5f7/products/6745f1c2e4b0a1b2c3d4e5f8/name",
+              "code": "INVALID_REQUEST",
+              "timestamp": "2026-11-25T15:30:00Z",
+              "errors": [
+                { "field": "name", "message": "Product name is required" }
+              ]
+            }
+            """;
+
+    static final String RENAME_PRODUCT_NOT_FOUND = """
+            {
+              "title": "Not Found",
+              "status": 404,
+              "detail": "Product was not found in the store",
+              "instance": "/api/v1/franchises/6745f1c2e4b0a1b2c3d4e5f6/stores/6745f1c2e4b0a1b2c3d4e5f7/products/6745f1c2e4b0a1b2c3d4e5f8/name",
+              "code": "PRODUCT_NOT_FOUND",
+              "timestamp": "2026-11-25T15:30:00Z"
+            }
+            """;
+
+    static final String NAME_TAKEN = """
+            {
+              "title": "Conflict",
+              "status": 409,
+              "detail": "A product with the same name already exists in the store",
+              "instance": "/api/v1/franchises/6745f1c2e4b0a1b2c3d4e5f6/stores/6745f1c2e4b0a1b2c3d4e5f7/products/6745f1c2e4b0a1b2c3d4e5f8/name",
+              "code": "PRODUCT_ALREADY_EXISTS",
+              "timestamp": "2026-11-25T15:30:00Z"
+            }
+            """;
+
+    static final String RENAME_UNSUPPORTED_MEDIA_TYPE = """
+            {
+              "title": "Unsupported Media Type",
+              "status": 415,
+              "detail": "Content-Type must be application/json",
+              "instance": "/api/v1/franchises/6745f1c2e4b0a1b2c3d4e5f6/stores/6745f1c2e4b0a1b2c3d4e5f7/products/6745f1c2e4b0a1b2c3d4e5f8/name",
+              "code": "UNSUPPORTED_MEDIA_TYPE",
+              "timestamp": "2026-11-25T15:30:00Z"
+            }
+            """;
+
     static final String TOP_STOCK_PRODUCTS = """
             [
               {

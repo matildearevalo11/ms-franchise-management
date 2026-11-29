@@ -3,6 +3,7 @@ package co.com.nequi.mongo.store;
 import co.com.nequi.model.exception.BusinessErrorCode;
 import co.com.nequi.model.exception.BusinessException;
 import co.com.nequi.model.store.Store;
+import co.com.nequi.mongo.resilience.MongoResilienceFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,7 +32,7 @@ class StoreRepositoryAdapterTest {
 
     @BeforeEach
     void setUp() {
-        adapter = new StoreRepositoryAdapter(repository, new ObjectMapperImp());
+        adapter = new StoreRepositoryAdapter(repository, new ObjectMapperImp(), MongoResilienceFixture.mongoResilience());
     }
 
     @Test

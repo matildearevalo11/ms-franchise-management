@@ -1,5 +1,6 @@
 package co.com.nequi.api.product;
 
+import co.com.nequi.api.dto.ProductNameRequest;
 import co.com.nequi.api.dto.ProductRequest;
 import co.com.nequi.api.dto.ProductResponse;
 import co.com.nequi.api.dto.StockRequest;
@@ -46,6 +47,19 @@ public class ProductHandler {
                         requestValidator.body(request, StockRequest.class))
                 .flatMap(input -> productUseCase.updateProductStock(
                         input.getT1(), input.getT2(), input.getT3(), input.getT4().stock()))
+                .map(ProductResponse::from)
+                .flatMap(ResponseFactory::ok)
+                .onErrorResume(error -> errorHandler.handle(error, request));
+    }
+
+    public Mono<ServerResponse> updateProductName(ServerRequest request) {
+        return Mono.zip(
+                        requestValidator.pathId(request, FRANCHISE_ID),
+                        requestValidator.pathId(request, STORE_ID),
+                        requestValidator.pathId(request, PRODUCT_ID),
+                        requestValidator.body(request, ProductNameRequest.class))
+                .flatMap(input -> productUseCase.updateProductName(
+                        input.getT1(), input.getT2(), input.getT3(), input.getT4().name()))
                 .map(ProductResponse::from)
                 .flatMap(ResponseFactory::ok)
                 .onErrorResume(error -> errorHandler.handle(error, request));

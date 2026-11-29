@@ -15,6 +15,7 @@ public final class ApiPaths {
     public static final String PRODUCTS = STORE + "/products";
     public static final String PRODUCT = PRODUCTS + "/{" + PRODUCT_ID + "}";
     public static final String PRODUCT_STOCK = PRODUCT + "/stock";
+    public static final String PRODUCT_NAME = PRODUCT + "/name";
 
     private ApiPaths() {
     }

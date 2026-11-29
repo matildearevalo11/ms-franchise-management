@@ -5,6 +5,7 @@ import co.com.nequi.model.franchise.gateways.FranchiseRepository;
 import co.com.nequi.mongo.common.DuplicateKeyTranslator;
 import co.com.nequi.mongo.common.NameKey;
 import co.com.nequi.mongo.helper.AdapterOperations;
+import co.com.nequi.mongo.resilience.MongoResilience;
 import org.reactivecommons.utils.ObjectMapper;
 import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Mono;
@@ -16,37 +17,40 @@ public class FranchiseRepositoryAdapter
         extends AdapterOperations<Franchise, FranchiseDocument, String, FranchiseMongoRepository>
         implements FranchiseRepository {
 
-    public FranchiseRepositoryAdapter(FranchiseMongoRepository repository, ObjectMapper mapper) {
+    private final MongoResilience resilience;
+
+    public FranchiseRepositoryAdapter(FranchiseMongoRepository repository, ObjectMapper mapper, MongoResilience resilience) {
         super(repository, mapper, document -> mapper.mapBuilder(document, Franchise.FranchiseBuilder.class).build());
+        this.resilience = resilience;
     }
 
     @Override
     public Mono<Franchise> create(Franchise franchise) {
-        return repository.insert(toDocument(franchise))
-                .transform(DuplicateKeyTranslator.toBusinessError(FRANCHISE_ALREADY_EXISTS))
+        return resilience.withoutRetry(repository.insert(toDocument(franchise))
+                .transform(DuplicateKeyTranslator.toBusinessError(FRANCHISE_ALREADY_EXISTS)))
                 .map(this::toEntity);
     }
 
     @Override
     public Mono<Franchise> update(Franchise franchise) {
-        return repository.save(toDocument(franchise))
-                .transform(DuplicateKeyTranslator.toBusinessError(FRANCHISE_ALREADY_EXISTS))
+        return resilience.withRetry(repository.save(toDocument(franchise))
+                .transform(DuplicateKeyTranslator.toBusinessError(FRANCHISE_ALREADY_EXISTS)))
                 .map(this::toEntity);
     }
 
     @Override
     public Mono<Boolean> existsById(String id) {
-        return repository.existsById(id);
+        return resilience.withRetry(repository.existsById(id));
     }
 
     @Override
     public Mono<Boolean> existsByName(String name) {
-        return repository.existsByNameKey(NameKey.of(name));
+        return resilience.withRetry(repository.existsByNameKey(NameKey.of(name)));
     }
 
     @Override
     public Mono<Boolean> existsByNameAndIdNot(String name, String id) {
-        return repository.existsByNameKeyAndIdNot(NameKey.of(name), id);
+        return resilience.withRetry(repository.existsByNameKeyAndIdNot(NameKey.of(name), id));
     }
 
     private FranchiseDocument toDocument(Franchise franchise) {

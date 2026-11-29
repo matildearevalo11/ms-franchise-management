@@ -18,6 +18,21 @@ aws:
   region: ${AWS_REGION}
   secret-name: ${DB_SECRET_NAME}
 
+adapters:
+  mongo:
+    resilience:
+      timeout: 2s
+      retry:
+        max-attempts: 3
+        initial-backoff: 200ms
+        backoff-multiplier: 2.0
+      circuit-breaker:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+
 springdoc:
   pre-loading-enabled: true
   swagger-ui:

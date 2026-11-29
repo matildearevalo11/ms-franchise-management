@@ -3,6 +3,8 @@ package co.com.nequi.api.franchise;
 import co.com.nequi.api.RouterTestSupport;
 import co.com.nequi.model.exception.BusinessErrorCode;
 import co.com.nequi.model.exception.BusinessException;
+import co.com.nequi.model.exception.TechnicalErrorCode;
+import co.com.nequi.model.exception.TechnicalException;
 import co.com.nequi.model.franchise.Franchise;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -10,6 +12,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
+import java.util.concurrent.TimeoutException;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -264,6 +267,39 @@ class FranchiseRouterTest extends RouterTestSupport {
                 .expectBody()
                 .jsonPath("$.code").isEqualTo("INTERNAL_ERROR")
                 .jsonPath("$.detail").isEqualTo("An unexpected error occurred");
+    }
+
+    @Test
+    void shouldReturnServiceUnavailableWhenTheDatabaseIsDown() {
+        when(franchiseUseCase.createFranchise("Burger Town")).thenReturn(Mono.error(
+                new TechnicalException(TechnicalErrorCode.SERVICE_UNAVAILABLE, new IllegalStateException("circuit open"))));
+
+        webTestClient.post().uri(FRANCHISES_URI)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("name", "Burger Town"))
+                .exchange()
+                .expectStatus().isEqualTo(503)
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Service Unavailable")
+                .jsonPath("$.code").isEqualTo("SERVICE_UNAVAILABLE")
+                .jsonPath("$.detail").isEqualTo("The service is temporarily unavailable, try again later")
+                .jsonPath("$.instance").isEqualTo(FRANCHISES_URI)
+                .jsonPath("$.timestamp").isEqualTo(FIXED_TIMESTAMP);
+    }
+
+    @Test
+    void shouldReturnGatewayTimeoutWhenTheDatabaseTakesTooLong() {
+        when(franchiseUseCase.updateFranchiseName(FRANCHISE_ID, "Burger Town Premium")).thenReturn(Mono.error(
+                new TechnicalException(TechnicalErrorCode.TIMEOUT, new TimeoutException("2s elapsed"))));
+
+        rename(FRANCHISE_ID, Map.of("name", "Burger Town Premium"))
+                .expectStatus().isEqualTo(504)
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Gateway Timeout")
+                .jsonPath("$.code").isEqualTo("TIMEOUT")
+                .jsonPath("$.detail").isEqualTo("The operation took too long to complete");
     }
 
     private WebTestClient.ResponseSpec rename(String franchiseId, Map<String, Object> body) {
