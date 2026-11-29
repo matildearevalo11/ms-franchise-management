@@ -1,0 +1,9 @@
+vpc_cidr            = "10.30.0.0/16"
+az_count            = 3
+task_cpu            = 1024
+task_memory         = 2048
+min_capacity        = 2
+max_capacity        = 6
+cpu_target_percent  = 50
+log_retention_days  = 30
+atlas_instance_size = "M0"
